@@ -184,6 +184,14 @@
                 android:lineSpacingExtra="3dp"
                 android:textColor="@color/muted"
                 android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/routineButton"
+                style="@style/SmallSecondaryButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Ações da rotina" />
         </LinearLayout>
 
         <TextView
@@ -208,7 +216,8 @@
             android:layout_width="match_parent"
             android:layout_height="160dp"
             android:layout_marginTop="8dp"
-            android:background="@drawable/bg_card" />
+            android:background="@drawable/bg_card"
+            android:contentDescription="Gráfico das cotações das ações" />
 
         <TextView
             android:layout_width="match_parent"
@@ -237,7 +246,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Notícias do mercado"
+                android:text="Eventos e notícias do mercado"
                 android:textColor="@color/gold"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -251,6 +260,38 @@
                 android:textColor="@color/muted"
                 android:textSize="14sp" />
         </LinearLayout>
+
+        <Button
+            android:id="@+id/goalsButton"
+            style="@style/SecondaryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Metas e conquistas" />
+
+        <Button
+            android:id="@+id/historyButton"
+            style="@style/SecondaryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Histórico e backup" />
+
+        <Button
+            android:id="@+id/tutorialButton"
+            style="@style/SecondaryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Rever tutorial" />
+
+        <Button
+            android:id="@+id/settingsButton"
+            style="@style/SecondaryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Configurações" />
 
         <Button
             android:id="@+id/resetButton"
