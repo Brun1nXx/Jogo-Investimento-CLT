@@ -11,6 +11,7 @@ public final class GameStateTest {
         testAdvancedFinance();
         testCltEvents();
         testCustomizationAndChallenges();
+        testCharacterAndLife();
         System.out.println("ALL GAME STATE TESTS PASSED");
     }
 
@@ -84,7 +85,7 @@ public final class GameStateTest {
         check(loaded.completedGoals.size() == state.completedGoals.size(),
                 "Backup não restaurou as metas concluídas");
         check(loaded.hasAchievement("backup"), "Backup não restaurou conquistas");
-        String legacyBackup = state.toBackup().replace("format=3", "format=2");
+        String legacyBackup = state.toBackup().replace("format=4", "format=2");
         GameState legacyLoaded = GameState.fromBackup(legacyBackup);
         check(legacyLoaded.month == state.month, "Backup da versão 2 não foi importado");
         boolean rejected = false;
@@ -180,6 +181,79 @@ public final class GameStateTest {
         state.restartChallenges();
         check(state.completedChallenges.isEmpty() && state.failedChallenges.isEmpty(),
                 "Desafios não foram reiniciados");
+    }
+
+    private static void testCharacterAndLife() {
+        GameState worker = new GameState();
+        worker.energy = 100;
+        worker.mood = 70;
+        int expectedXp = worker.getWorkXp();
+        int xpBefore = worker.xp;
+        worker.work();
+        check(worker.xp - xpBefore == expectedXp, "Trabalho não aplicou o XP calculado");
+        check(worker.energy == 92 && worker.mood == 72 && worker.streak == 1,
+                "Trabalho não alterou energia, humor e sequência");
+        check(worker.getStoryLogText().contains("Trabalhou"), "Diário não registrou o trabalho");
+
+        worker.energy = 10;
+        worker.mood = 20;
+        int tiredXp = worker.getWorkXp();
+        xpBefore = worker.xp;
+        worker.work();
+        check(worker.xp - xpBefore == tiredXp && tiredXp < expectedXp,
+                "Cansaço não reduziu a recompensa do trabalho");
+
+        GameState life = new GameState();
+        life.energy = 20;
+        life.mood = 20;
+        life.cash = 1000;
+        int daysBefore = life.elapsedDays;
+        String leisure = life.takeLeisure();
+        check(leisure.contains("lazer"), "Ação de lazer não foi descrita");
+        closeTo(life.cash, 900, "Lazer não cobrou o custo");
+        check(life.energy == 40 && life.mood == 45 && life.elapsedDays == daysBefore,
+                "Lazer não recuperou o personagem sem consumir um dia");
+        life.cash = 0;
+        String noMoney = life.takeLeisure();
+        check(noMoney.contains("Saldo") && life.energy == 40,
+                "Lazer sem dinheiro não deveria ser aplicado");
+
+        GameState equipment = new GameState();
+        // Isola o teste de equipamentos dos prêmios aleatórios de desafios.
+        equipment.challengeBaseline = 100000;
+        equipment.cash = 5000;
+        double salaryBefore = equipment.getSalary();
+        equipment.buyEquipment();
+        check(equipment.equipmentLevel == 1 && equipment.getSalary() > salaryBefore,
+                "Equipamento não melhorou nível e salário");
+        closeTo(equipment.cash, 4500, "Equipamento não debitou o preço");
+        check(equipment.getStoryLogText().contains("Equipamento"), "Diário não registrou equipamento");
+        equipment.cash = 0;
+        String insufficient = equipment.buyEquipment();
+        check(insufficient.contains("Saldo") && equipment.equipmentLevel == 1,
+                "Equipamento sem saldo não deveria ser comprado");
+        equipment.setPlayerName("  Maria Silva  ");
+        check("Maria Silva".equals(equipment.playerName), "Nome do personagem não foi normalizado");
+        equipment.setPlayerName("   ");
+        check("Alex".equals(equipment.playerName), "Nome vazio deveria usar Alex");
+
+        equipment.cash = 5000;
+        equipment.buyEquipment();
+        equipment.buyEquipment();
+        equipment.energy = 66;
+        equipment.mood = 77;
+        equipment.streak = 8;
+        String backup = equipment.toBackup();
+        check(backup.contains("format=4"), "Backup não usa o formato 4");
+        GameState loaded = GameState.fromBackup(backup);
+        check("Alex".equals(loaded.playerName) && loaded.energy == 66 && loaded.mood == 77,
+                "Backup não restaurou personagem");
+        check(loaded.streak == 8 && loaded.equipmentLevel == 3,
+                "Backup não restaurou sequência ou equipamentos");
+        check(loaded.getStoryLogText().equals(equipment.getStoryLogText()),
+                "Backup não restaurou o diário");
+        GameState version3 = GameState.fromBackup(backup.replace("format=4", "format=3"));
+        check(version3.month == equipment.month, "Backup da versão 3 não foi importado");
     }
 
     private static void closeTo(double actual, double expected, String message) {

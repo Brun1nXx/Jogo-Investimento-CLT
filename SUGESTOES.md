@@ -1,6 +1,15 @@
 # Melhorias do Rico CLT
 
-## Implementado na versão 3.0
+## Implementado na versão 4.0
+
+### Navegação e personagem
+
+- Cinco abas dedicadas: **Início**, **Rotina**, **Mercado**, **Metas** e **Perfil**.
+- Personagem com nome editável, nível, energia, humor e sequência de dias trabalhados.
+- Diário de bordo com as principais decisões e acontecimentos da partida.
+- Equipamentos com quatro níveis, custos crescentes e benefícios de salário e XP.
+- Lazer com custo em dinheiro para recuperar energia e humor.
+- Energia, humor e constância influenciando o XP do próximo dia de trabalho.
 
 ### Jogabilidade e progresso
 
@@ -30,7 +39,7 @@
 
 - Projetos para carro, viagem, reforma da casa e viagem dos sonhos.
 - Histórico mensal com gráfico.
-- Exportação e importação de backup em arquivo de texto.
+- Exportação e importação de backup em arquivo de texto, com compatibilidade dos formatos 2, 3 e 4.
 - Tema claro/escuro, som, vibração e texto maior.
 - Interface e tutorial em português, inglês e espanhol.
 - Notificações locais ao fechar o mês.

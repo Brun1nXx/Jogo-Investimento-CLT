@@ -24,7 +24,7 @@ public class GameState {
     public static final int DIFFICULTY_NORMAL = 1;
     public static final int DIFFICULTY_HARD = 2;
 
-    private static final String FORMAT_VERSION = "3";
+    private static final String FORMAT_VERSION = "4";
     private static final double BUY_FEE_RATE = 0.01;
     private static final double SELL_FEE_RATE = 0.01;
     private static final double CAPITAL_GAINS_RATE = 0.15;
@@ -85,6 +85,12 @@ public class GameState {
     public boolean soundEnabled = false;
     public boolean vibrationEnabled = false;
     public String language = "pt";
+    public String playerName = "Alex";
+    public int energy = 100;
+    public int mood = 70;
+    public int streak = 0;
+    public int equipmentLevel = 0;
+    public ArrayList<String> storyLog = new ArrayList<>();
 
     public ArrayList<Asset> assets = new ArrayList<>();
     public ArrayList<HistoryEntry> history = new ArrayList<>();
@@ -157,7 +163,8 @@ public class GameState {
     }
 
     public double getSalary() {
-        return BASE_SALARY + (getLevel() - 1) * 200 + promotionLevel * 300 + skillLevel * 100;
+        return BASE_SALARY + (getLevel() - 1) * 200 + promotionLevel * 300 + skillLevel * 100
+                + equipmentLevel * 50;
     }
 
     public int getPaidDays() {
@@ -257,6 +264,140 @@ public class GameState {
         return "Português";
     }
 
+    public void setPlayerName(String name) {
+        if (name == null || name.trim().isEmpty()) {
+            playerName = "Alex";
+        } else {
+            playerName = name.trim();
+            if (playerName.length() > 24) {
+                playerName = playerName.substring(0, 24);
+            }
+        }
+    }
+
+    public String getEquipmentName() {
+        if (equipmentLevel >= 3) {
+            return "Escritório inteligente";
+        }
+        if (equipmentLevel == 2) {
+            return "Home office completo";
+        }
+        if (equipmentLevel == 1) {
+            return "Notebook profissional";
+        }
+        return "Notebook básico";
+    }
+
+    public int getEquipmentCost() {
+        return 500 * (equipmentLevel + 1);
+    }
+
+    public String buyEquipment() {
+        if (equipmentLevel >= 3) {
+            return "Você já possui o melhor equipamento do jogo.";
+        }
+        int cost = getEquipmentCost();
+        if (cash < cost) {
+            return "Saldo insuficiente. Equipamento custa " + money(cost) + ".";
+        }
+        cash -= cost;
+        equipmentLevel++;
+        changeLife(0, 10);
+        String result = "Equipamento melhorado: " + getEquipmentName()
+                + ". Salário e XP de trabalho aumentaram.";
+        lastEvent = result;
+        addStory(result);
+        checkProgress();
+        return result;
+    }
+
+    public String getLifeSummary() {
+        return playerName + "  •  Nível " + getLevel() + "  •  Energia " + energy
+                + "%  •  Humor " + mood + "% (" + getMoodName() + ")"
+                + "  •  Sequência " + streak + " dias";
+    }
+
+    /** XP do próximo dia de trabalho: descanso, humor e constância mudam a recompensa. */
+    public int getWorkXp() {
+        int result = 1 + skillLevel / 2 + equipmentLevel;
+        if (energy >= 80) {
+            result++;
+        } else if (energy < 30) {
+            result--;
+        }
+        if (mood >= 80) {
+            result++;
+        } else if (mood < 30) {
+            result--;
+        }
+        if (streak >= 3) {
+            result++;
+        }
+        return Math.max(0, result);
+    }
+
+    public String getMoodName() {
+        if (mood >= 80) {
+            return "animado";
+        }
+        if (mood < 30) {
+            return "desanimado";
+        }
+        return "estável";
+    }
+
+    public String getEnergyAdvice() {
+        if (energy < 30) {
+            return "Você está cansado: o trabalho rende menos XP. Descanse ou use as férias.";
+        }
+        if (energy < 60) {
+            return "Sua energia está intermediária. Um momento de lazer pode ajudar.";
+        }
+        return "Você está com energia suficiente para produzir mais XP.";
+    }
+
+    /** Lazer não consome um dia de trabalho, mas usa dinheiro e recupera energia e humor. */
+    public String takeLeisure() {
+        if (cash < 100) {
+            return "Saldo insuficiente para um momento de lazer. Custo: R$ 100,00.";
+        }
+        if (energy >= 95 && mood >= 95) {
+            return "Você já está descansado e animado. Guarde seu dinheiro para outros planos.";
+        }
+        cash -= 100;
+        changeLife(20, 25);
+        lastEvent = "Tarde de lazer e descanso: +20 de energia e +25 de humor.";
+        addStory(lastEvent);
+        return lastEvent;
+    }
+
+    public String getStoryLogText() {
+        if (storyLog.isEmpty()) {
+            return "Seu diário está vazio. Trabalhe, estude e viva novas histórias.";
+        }
+        StringBuilder result = new StringBuilder();
+        int start = Math.max(0, storyLog.size() - 15);
+        for (int i = start; i < storyLog.size(); i++) {
+            result.append(storyLog.get(i)).append('\n');
+        }
+        return result.toString();
+    }
+
+    private void changeLife(int energyDelta, int moodDelta) {
+        energy = clamp(energy + energyDelta, 0, 100);
+        mood = clamp(mood + moodDelta, 0, 100);
+    }
+
+    private void addStory(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return;
+        }
+        storyLog.add("Mês " + month + ": " + text);
+        if (storyLog.size() > 40) {
+            storyLog.remove(0);
+        }
+    }
+
     private double getProfileRiskMultiplier() {
         if (investorProfile == 0) {
             return 0.75;
@@ -298,8 +439,10 @@ public class GameState {
         daysWorked++;
         skillLevel++;
         coursesCompleted++;
+        streak++;
+        changeLife(-10, 5);
         int oldLevel = getLevel();
-        xp += 5 + skillLevel;
+        xp += 5 + skillLevel + equipmentLevel;
         marketTick();
         maybeTriggerCltEvent();
         if (getLevel() > oldLevel) {
@@ -307,6 +450,7 @@ public class GameState {
         } else {
             lastEvent = currentEvent + " Curso concluído! Habilidade nível " + skillLevel + ".";
         }
+        addStory("Concluíram um curso e melhoraram as habilidades.");
         checkProgress();
         return "Curso concluído! Custo: " + money(cost) + "  •  Habilidade: " + skillLevel;
     }
@@ -435,6 +579,7 @@ public class GameState {
             lastEvent = "Guardado para " + getProjectName(activeProject) + ": "
                     + money(saved) + " de " + money(getProjectTarget(activeProject)) + ".";
         }
+        addStory(lastEvent);
         checkProgress();
         return lastEvent;
     }
@@ -458,8 +603,11 @@ public class GameState {
         }
         elapsedDays++;
         daysWorked++;
+        int earnedXp = getWorkXp();
+        streak++;
+        changeLife(-8, 2);
         int oldLevel = getLevel();
-        xp += 1 + skillLevel / 2;
+        xp += earnedXp;
         String bonus = "";
         if (random.nextDouble() < 0.12) {
             cash += 150;
@@ -472,6 +620,7 @@ public class GameState {
             lastEvent += " Nível " + getLevel() + " alcançado! Salário agora é "
                     + money(getSalary()) + ".";
         }
+        addStory("Trabalhou e avançou na rotina. Energia: " + energy + "%.");
         checkProgress();
         return "Dia concluído!" + bonus;
     }
@@ -483,14 +632,18 @@ public class GameState {
         elapsedDays++;
         daysWorked++;
         homeOfficeDays++;
+        int earnedXp = getWorkXp();
+        streak++;
+        changeLife(-5, 4);
         int oldLevel = getLevel();
-        xp += 1 + skillLevel / 2;
+        xp += earnedXp;
         marketTick();
         maybeTriggerCltEvent();
         lastEvent = currentEvent + " Dia concluído em home office.";
         if (getLevel() > oldLevel) {
             lastEvent += " Nível " + getLevel() + " alcançado!";
         }
+        addStory("Trabalhou em home office e ganhou novas possibilidades.");
         checkProgress();
         return "Dia de home office registrado!";
     }
@@ -501,8 +654,11 @@ public class GameState {
         }
         elapsedDays++;
         vacationDays++;
+        streak = 0;
+        changeLife(35, 15);
         marketTick();
         lastEvent = currentEvent + " Você tirou um dia de férias.";
+        addStory("Dia de férias para descansar e recarregar a energia.");
         checkProgress();
         return "Dia de férias registrado.";
     }
@@ -515,7 +671,9 @@ public class GameState {
             return "Você já atingiu o limite de 20 horas extras no mês.";
         }
         overtimeHours = Math.min(20, overtimeHours + 2);
+        changeLife(-5, -3);
         lastEvent = "Foram registradas 2 horas extras. Elas serão pagas ao fechar o mês.";
+        addStory("Registraram horas extras e cansaram um pouco mais.");
         return "Horas extras registradas: " + overtimeHours + "h no mês.";
     }
 
@@ -531,7 +689,9 @@ public class GameState {
         }
         promotionLevel++;
         lastPromotionMonth = month;
+        changeLife(0, 10);
         lastEvent = "Promoção concedida! Novo salário: " + money(getSalary()) + " por mês.";
+        addStory(lastEvent);
         checkProgress();
         return lastEvent;
     }
@@ -714,6 +874,7 @@ public class GameState {
         }
         lastEvent = "Missão concluída: " + getMissionTitle(id) + "  •  Recompensa: "
                 + money(reward) + ".";
+        addStory(lastEvent);
         checkProgress();
         return lastEvent;
     }
@@ -825,6 +986,17 @@ public class GameState {
         } else {
             result = "Imprevisto resolvido.";
         }
+        if ("layoff".equals(id)) {
+            streak = 0;
+            changeLife(-10, -20);
+        } else if ("health".equals(id)) {
+            changeLife(-5, -10);
+        } else if ("car".equals(id)) {
+            changeLife(0, -5);
+        } else if ("equipment".equals(id)) {
+            changeLife(0, 5);
+        }
+        addStory(result);
         lastEvent = result;
         checkProgress();
         return result;
@@ -915,6 +1087,7 @@ public class GameState {
         totalFeesPaid += fee;
         lastEvent = "Compra concluída: " + quantity + " " + asset.name + " por "
                 + money(gross) + "  •  Taxa: " + money(fee) + ".";
+        addStory(lastEvent);
         checkProgress();
         return "Compra realizada com sucesso! Taxa: " + money(fee) + ".";
     }
@@ -946,6 +1119,7 @@ public class GameState {
         hasSold = true;
         lastEvent = "Venda concluída: " + quantity + " " + asset.name + "  •  Líquido: "
                 + money(net) + "  •  Taxa: " + money(fee) + "  •  Imposto: " + money(tax) + ".";
+        addStory(lastEvent);
         checkProgress();
         return "Venda realizada com sucesso! Líquido: " + money(net) + ".";
     }
@@ -974,6 +1148,8 @@ public class GameState {
         marketTick();
         addHistoryEntry();
         lastEvent = summary + "\n" + currentEvent;
+        changeLife(25, 5);
+        addStory("Mês " + (month - 1) + " encerrado. Balanço financeiro e uma nova rotina começaram.");
         checkProgress();
         return summary;
     }
@@ -1325,6 +1501,15 @@ public class GameState {
         properties.setProperty("soundEnabled", String.valueOf(soundEnabled));
         properties.setProperty("vibrationEnabled", String.valueOf(vibrationEnabled));
         properties.setProperty("language", language == null ? "pt" : language);
+        properties.setProperty("playerName", playerName == null ? "Alex" : playerName);
+        properties.setProperty("energy", String.valueOf(energy));
+        properties.setProperty("mood", String.valueOf(mood));
+        properties.setProperty("streak", String.valueOf(streak));
+        properties.setProperty("equipmentLevel", String.valueOf(equipmentLevel));
+        properties.setProperty("story.count", String.valueOf(storyLog.size()));
+        for (int i = 0; i < storyLog.size(); i++) {
+            properties.setProperty("story." + i, storyLog.get(i));
+        }
         properties.setProperty("achievements", join(achievements));
         properties.setProperty("completedGoals", join(completedGoals));
 
@@ -1371,8 +1556,9 @@ public class GameState {
             throw new IllegalArgumentException("Não foi possível ler o backup.", exception);
         }
         String format = properties.getProperty("format", "");
-        if (!FORMAT_VERSION.equals(format) && !"2".equals(format)) {
-            throw new IllegalArgumentException("Este backup não é compatível com as versões 2 ou 3.");
+        // O formato 4 adiciona personagem, humor, sequência, equipamentos e diário.
+        if (!"2".equals(format) && !"3".equals(format) && !FORMAT_VERSION.equals(format)) {
+            throw new IllegalArgumentException("Este backup não é compatível com as versões 2, 3 ou 4.");
         }
 
         GameState state = new GameState();
@@ -1433,6 +1619,19 @@ public class GameState {
         state.language = properties.getProperty("language", "pt");
         if (!java.util.Arrays.asList("pt", "en", "es").contains(state.language)) {
             state.language = "pt";
+        }
+        state.setPlayerName(properties.getProperty("playerName", "Alex"));
+        state.energy = clamp(intValue(properties, "energy", 100), 0, 100);
+        state.mood = clamp(intValue(properties, "mood", 70), 0, 100);
+        state.streak = Math.max(0, intValue(properties, "streak", 0));
+        state.equipmentLevel = clamp(intValue(properties, "equipmentLevel", 0), 0, 3);
+        state.storyLog.clear();
+        int storyCount = clamp(intValue(properties, "story.count", 0), 0, 40);
+        for (int i = 0; i < storyCount; i++) {
+            String story = properties.getProperty("story." + i, "");
+            if (!story.isEmpty()) {
+                state.storyLog.add(story);
+            }
         }
         state.achievements.addAll(split(properties.getProperty("achievements", "")));
         state.completedGoals.addAll(split(properties.getProperty("completedGoals", "")));

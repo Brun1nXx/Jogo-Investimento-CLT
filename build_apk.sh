@@ -36,8 +36,8 @@ mkdir -p "$BUILD"/{compiled,generated,classes,dex} "$ROOT/.signing"
   --java "$BUILD/generated" \
   --min-sdk-version 23 \
   --target-sdk-version 34 \
-  --version-code 3 \
-  --version-name "3.0" \
+  --version-code 4 \
+  --version-name "4.0" \
   "$BUILD/compiled/res.zip"
 
 mapfile -t JAVA_SOURCES < <(find "$ROOT/app/src/main/java" "$BUILD/generated" -name '*.java' -print | sort)

@@ -25,6 +25,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TabHost;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -43,6 +44,7 @@ public class MainActivity extends Activity {
 
     private SharedPreferences prefs;
     private GameState game;
+    private TabHost tabHost;
     private String loadError;
     private boolean eventDialogShowing;
     private ToneGenerator toneGenerator;
@@ -54,6 +56,8 @@ public class MainActivity extends Activity {
     private TextView levelText;
     private TextView routineText;
     private TextView eventText;
+    private TextView lifeText;
+    private TextView profileLifeText;
     private Button workButton;
     private LinearLayout assetsContainer;
     private MarketChartView chart;
@@ -65,6 +69,7 @@ public class MainActivity extends Activity {
         game = loadGame();
         applyConfiguration();
         setContentView(R.layout.activity_main);
+        setupTabs();
         bindViews();
         applyTextScale(findViewById(android.R.id.content));
         render();
@@ -76,6 +81,22 @@ public class MainActivity extends Activity {
         } else {
             showPendingCltEventIfNeeded();
         }
+    }
+
+    private void setupTabs() {
+        tabHost = findViewById(R.id.tabHost);
+        tabHost.setup();
+        tabHost.addTab(tabHost.newTabSpec("home")
+                .setIndicator(getString(R.string.tab_home)).setContent(R.id.tab_home));
+        tabHost.addTab(tabHost.newTabSpec("routine")
+                .setIndicator(getString(R.string.tab_routine)).setContent(R.id.tab_routine));
+        tabHost.addTab(tabHost.newTabSpec("market")
+                .setIndicator(getString(R.string.tab_market)).setContent(R.id.tab_market));
+        tabHost.addTab(tabHost.newTabSpec("goals")
+                .setIndicator(getString(R.string.tab_goals)).setContent(R.id.tab_goals));
+        tabHost.addTab(tabHost.newTabSpec("profile")
+                .setIndicator(getString(R.string.tab_profile)).setContent(R.id.tab_profile));
+        tabHost.setCurrentTab(0);
     }
 
     private GameState loadGame() {
@@ -144,6 +165,8 @@ public class MainActivity extends Activity {
         levelText = findViewById(R.id.levelText);
         routineText = findViewById(R.id.routineText);
         eventText = findViewById(R.id.eventText);
+        lifeText = findViewById(R.id.lifeText);
+        profileLifeText = findViewById(R.id.profileLifeText);
         workButton = findViewById(R.id.workButton);
         assetsContainer = findViewById(R.id.assetsContainer);
         chart = findViewById(R.id.chart);
@@ -164,6 +187,30 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View view) {
                 showRoutineDialog();
+            }
+        });
+        findViewById(R.id.storyButton).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                showStoryDialog();
+            }
+        });
+        findViewById(R.id.equipmentButton).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                showEquipmentDialog();
+            }
+        });
+        findViewById(R.id.profileStoryButton).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                showStoryDialog();
+            }
+        });
+        findViewById(R.id.playerNameButton).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                showPlayerNameDialog();
             }
         });
         findViewById(R.id.missionsButton).setOnClickListener(new View.OnClickListener() {
@@ -235,8 +282,12 @@ public class MainActivity extends Activity {
                 + " de férias  •  " + game.homeOfficeDays + " em home office  •  "
                 + game.overtimeHours + "h extras\n"
                 + "Despesas mensuales estimadas: " + money(game.getMonthlyExpenses())
-                + "\nToque em Ações da rotina para férias, extras e promoção.");
+                + "\nEquipamento: " + game.getEquipmentName()
+                + "\nToque em Ações da rotina para férias, extras, cursos e promoção.");
         eventText.setText(game.lastEvent);
+        lifeText.setText(game.getLifeSummary());
+        profileLifeText.setText(game.getLifeSummary() + "\n" + game.getEnergyAdvice()
+                + "\nPróximo dia de trabalho: " + game.getWorkXp() + " XP");
 
         workButton.setEnabled(game.elapsedDays < GameState.WORK_DAYS_PER_MONTH);
         workButton.setText(game.elapsedDays >= GameState.WORK_DAYS_PER_MONTH
@@ -431,6 +482,44 @@ public class MainActivity extends Activity {
         builder.show();
     }
 
+    private void showStoryDialog() {
+        showScrollableResult(getString(R.string.story),
+                game.getLifeSummary() + "\n\n" + game.getStoryLogText());
+    }
+
+    private void showEquipmentDialog() {
+        String next = game.equipmentLevel >= 3 ? "Nível máximo alcançado"
+                : "Próxima melhoria: " + money(game.getEquipmentCost());
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.equipment))
+                .setMessage("Equipamento atual: " + game.getEquipmentName() + "\n" + next
+                        + "\nCada nível aumenta o salário em R$ 50 e o XP ganho no trabalho.")
+                .setNegativeButton("Fechar", null)
+                .setPositiveButton(getString(R.string.buy), (dialog, which) ->
+                        afterAction(game.buyEquipment()))
+                .show();
+    }
+
+    private void showPlayerNameDialog() {
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        input.setSingleLine(true);
+        input.setText(game.playerName);
+        input.setSelection(input.getText().length());
+        input.setHint(getString(R.string.edit_name));
+        int padding = (int) (16 * getResources().getDisplayMetrics().density);
+        input.setPadding(padding, padding, padding, padding);
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.edit_name))
+                .setView(input)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton(getString(R.string.finish), (dialog, which) -> {
+                    game.setPlayerName(input.getText().toString());
+                    afterAction("Nome alterado para " + game.playerName + ".");
+                })
+                .show();
+    }
+
     private void showMissionsDialog() {
         final String[] ids = game.getMissionIds();
         final CharSequence[] options = new CharSequence[ids.length + 1];
@@ -539,7 +628,8 @@ public class MainActivity extends Activity {
     private void showRoutineDialog() {
         final CharSequence[] actions = {
                 "Tirar férias (1 dia)", "Registrar 2h extras", "Pedir promoção",
-                "Trabalhar em home office", "Fazer um curso", "Ver agenda semanal"
+                "Trabalhar em home office", "Fazer um curso",
+                "Descansar e lazer (R$ 100)", "Ver agenda semanal"
         };
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.routine_clt))
@@ -549,6 +639,8 @@ public class MainActivity extends Activity {
                         + "Salário atual: " + money(game.getSalary()) + "\n"
                         + "Habilidade: " + game.skillLevel + "  •  Curso: "
                         + money(game.getCourseCost()) + "\n"
+                        + "Energia: " + game.energy + "%  •  Humor: " + game.mood + "%\n"
+                        + "Próximo dia de trabalho: " + game.getWorkXp() + " XP\n"
                         + "Despesas: " + money(game.getMonthlyExpenses()))
                 .setItems(actions, (dialog, which) -> {
                     String result;
@@ -562,6 +654,8 @@ public class MainActivity extends Activity {
                         result = game.workFromHome();
                     } else if (which == 4) {
                         result = game.takeCourse();
+                    } else if (which == 5) {
+                        result = game.takeLeisure();
                     } else {
                         showAgenda();
                         return;

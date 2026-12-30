@@ -38,4 +38,13 @@
     <string name="tutorial_message_3">Compra e venda CDB, ações, FII, Tesouro, Ouro e Cripto fictícia. As cotações mudam a cada dia e eventos de mercado podem alterar os preços.</string>
     <string name="tutorial_title_4">Metas e backup</string>
     <string name="tutorial_message_4">Acompanhe metas, missões, projetos e desafios. Use Histórico e backup para exportar ou importar sua partida. Bom jogo!</string>
+    <string name="tab_home">Início</string>
+    <string name="tab_routine">Rotina</string>
+    <string name="tab_market">Mercado</string>
+    <string name="tab_goals">Metas</string>
+    <string name="tab_profile">Perfil</string>
+    <string name="life_title">Seu personagem</string>
+    <string name="story">Diário de bordo</string>
+    <string name="equipment">Loja de equipamentos</string>
+    <string name="edit_name">Editar nome do personagem</string>
 </resources>

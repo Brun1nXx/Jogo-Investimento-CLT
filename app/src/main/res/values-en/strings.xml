@@ -38,4 +38,13 @@
     <string name="tutorial_message_3">Buy and sell CDB, stocks, FII, Treasury, Gold and fictional Crypto. Prices change every day and market events can move them.</string>
     <string name="tutorial_title_4">Goals and backup</string>
     <string name="tutorial_message_4">Follow goals, missions, projects and challenges. Use History and backup to export or import your game. Have fun!</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_routine">Routine</string>
+    <string name="tab_market">Market</string>
+    <string name="tab_goals">Goals</string>
+    <string name="tab_profile">Profile</string>
+    <string name="life_title">Your character</string>
+    <string name="story">Journal</string>
+    <string name="equipment">Equipment shop</string>
+    <string name="edit_name">Edit character name</string>
 </resources>
