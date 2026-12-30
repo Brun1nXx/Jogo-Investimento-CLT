@@ -1,0 +1,6 @@
+build/
+.signing/
+/RicoCLT.apk
+*.keystore
+*.jks
+.DS_Store
