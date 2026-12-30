@@ -1,54 +1,45 @@
 # Melhorias do Rico CLT
 
-## Implementado na versão 2.0
+## Implementado na versão 3.0
 
-### Tutorial e orientação
+### Jogabilidade e progresso
 
-- Tutorial inicial em quatro etapas.
-- Botão para rever o tutorial a qualquer momento.
-- Descrição de cada ativo na carteira.
+- Tutorial inicial e opção de revisá-lo.
+- Metas persistentes e conquistas.
+- Missões diárias e semanais com recompensas.
+- Desafios de patrimônio com prazo, recompensas e reinício.
+- Três dificuldades e agenda semanal.
 
-### Metas e conquistas
-
-- Reserva de emergência.
-- Primeiro investimento e primeira venda.
-- Entrada de imóvel e aposentadoria.
-- Patrimônio de um milhão.
-- Carteira com três ativos.
-- Nível 5 e seis meses de jogo.
-- Backup criado.
-
-### Mercado e ativos
+### Mercado e finanças
 
 - Eventos de alta, crise e notícias com efeito nas cotações.
 - CDB, ações, FII, Tesouro, Ouro e Cripto fictícia.
-- Rendimentos mensais de CDB, FII e Tesouro.
-- Gráfico das cotações das ações.
+- Perfil de investidor conservador, moderado ou arrojado.
+- Inflação, taxa básica e valor real do patrimônio.
+- Taxas de negociação e imposto sobre ganho de capital.
+- Relatório com retorno, melhor/pior ativo, risco, taxas e impostos.
 
 ### Rotina de CLT
 
-- Trabalho presencial e home office.
-- Férias e dias de folga.
-- Horas extras pagas no fechamento do mês.
-- Promoções e aumento de salário.
-- Aluguel, contas, saúde, seguro e impostos.
-- Agenda semanal.
+- Trabalho presencial, home office, férias e horas extras.
+- Imprevistos de demissão, saúde, carro e equipamento com decisões.
+- Promoções, cursos, habilidades e aumento de salário.
+- Aluguel, contas, saúde, seguro, impostos e despesas adiadas.
 
-### Histórico, backup e configurações
+### Projetos, histórico e personalização
 
-- Histórico mensal do patrimônio com gráfico.
+- Projetos para carro, viagem, reforma da casa e viagem dos sonhos.
+- Histórico mensal com gráfico.
 - Exportação e importação de backup em arquivo de texto.
-- Salvamento automático no aparelho.
-- Dificuldades iniciante, intermediária e avançada.
+- Tema claro/escuro, som, vibração e texto maior.
+- Interface e tutorial em português, inglês e espanhol.
 - Notificações locais ao fechar o mês.
-- Opção de texto maior.
 
 ## Ideias para versões futuras
 
-- Temas claros e escuros selecionáveis pelo aplicativo.
 - Sincronização opcional em nuvem.
+- Persistência em banco local para partidas maiores.
 - Gráficos individuais para cada ativo e histórico de transações.
 - Ranking de patrimônio e mais conquistas.
-- Persistência em banco local para partidas maiores.
-- Localização em outros idiomas.
+- Traduções adicionais e revisão das mensagens de eventos.
 - Variante de produção assinada com Gradle.

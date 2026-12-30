@@ -78,7 +78,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Saldo disponível"
+                    android:text="@string/balance"
                     android:textColor="@color/muted"
                     android:textSize="12sp" />
 
@@ -104,7 +104,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Patrimônio"
+                    android:text="@string/net_worth"
                     android:textColor="@color/muted"
                     android:textSize="12sp" />
 
@@ -150,7 +150,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Trabalhar hoje" />
+            android:text="@string/work_today" />
 
         <Button
             android:id="@+id/closeMonthButton"
@@ -158,7 +158,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Fechar mês e pagar contas" />
+            android:text="@string/close_month" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -171,7 +171,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Rotina CLT"
+                android:text="@string/routine_clt"
                 android:textColor="@color/text"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -191,14 +191,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="Ações da rotina" />
+                android:text="@string/routine_actions" />
         </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
-            android:text="Mercado em tempo real"
+            android:text="@string/market_title"
             android:textColor="@color/text"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -207,7 +207,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
-            android:text="Ações • acompanhe a tendência"
+            android:text="@string/market_subtitle"
             android:textColor="@color/muted"
             android:textSize="12sp" />
 
@@ -217,13 +217,13 @@
             android:layout_height="160dp"
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_card"
-            android:contentDescription="Gráfico das cotações das ações" />
+            android:contentDescription="@string/chart_description" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
-            android:text="Seus ativos"
+            android:text="@string/my_assets"
             android:textColor="@color/text"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -246,7 +246,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Eventos e notícias do mercado"
+                android:text="@string/market_news"
                 android:textColor="@color/gold"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -262,12 +262,44 @@
         </LinearLayout>
 
         <Button
+            android:id="@+id/missionsButton"
+            style="@style/SecondaryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/missions" />
+
+        <Button
+            android:id="@+id/projectsButton"
+            style="@style/SecondaryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/projects" />
+
+        <Button
+            android:id="@+id/portfolioButton"
+            style="@style/SecondaryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/portfolio" />
+
+        <Button
+            android:id="@+id/challengesButton"
+            style="@style/SecondaryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/challenges" />
+
+        <Button
             android:id="@+id/goalsButton"
             style="@style/SecondaryButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Metas e conquistas" />
+            android:text="@string/goals" />
 
         <Button
             android:id="@+id/historyButton"
@@ -275,7 +307,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Histórico e backup" />
+            android:text="@string/history_backup" />
 
         <Button
             android:id="@+id/tutorialButton"
@@ -283,7 +315,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Rever tutorial" />
+            android:text="@string/review_tutorial" />
 
         <Button
             android:id="@+id/settingsButton"
@@ -291,7 +323,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Configurações" />
+            android:text="@string/settings" />
 
         <Button
             android:id="@+id/resetButton"
@@ -299,7 +331,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Recomeçar do zero" />
+            android:text="@string/reset" />
 
         <TextView
             android:layout_width="match_parent"
@@ -307,7 +339,7 @@
             android:layout_marginTop="14dp"
             android:layout_marginBottom="8dp"
             android:gravity="center"
-            android:text="Jogo fictício para entretenimento. Não é recomendação de investimento."
+            android:text="@string/disclaimer"
             android:textColor="@color/muted"
             android:textSize="11sp" />
     </LinearLayout>

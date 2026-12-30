@@ -7,12 +7,16 @@ public final class GameStateTest {
         testCltRoutine();
         testBackupRoundTrip();
         testMarketAndGoals();
+        testMissionsAndProjects();
+        testAdvancedFinance();
+        testCltEvents();
+        testCustomizationAndChallenges();
         System.out.println("ALL GAME STATE TESTS PASSED");
     }
 
     private static void testAssetsAndTrades() {
         GameState state = new GameState();
-        check(state.assets.size() == 6, "A versão 2 deve ter seis ativos");
+        check(state.assets.size() == 6, "A versão 3 deve ter seis ativos");
         double initialCash = state.cash;
         state.buyAsset("cdb", 5);
         check(state.findAsset("cdb").quantity == 5, "Compra não atualizou a quantidade");
@@ -80,6 +84,9 @@ public final class GameStateTest {
         check(loaded.completedGoals.size() == state.completedGoals.size(),
                 "Backup não restaurou as metas concluídas");
         check(loaded.hasAchievement("backup"), "Backup não restaurou conquistas");
+        String legacyBackup = state.toBackup().replace("format=3", "format=2");
+        GameState legacyLoaded = GameState.fromBackup(legacyBackup);
+        check(legacyLoaded.month == state.month, "Backup da versão 2 não foi importado");
         boolean rejected = false;
         try {
             GameState.fromBackup("format=1\n");
@@ -101,6 +108,78 @@ public final class GameStateTest {
         check(state.getGoalsText().contains("Reserva de emergência"), "Metas não foram gerada");
         check(state.getAchievementsText().contains("Primeiro dia"), "Conquistas não foram geradas");
         check(state.getAgenda().contains("Segunda"), "Agenda semanal não foi gerada");
+    }
+
+    private static void testMissionsAndProjects() {
+        GameState state = new GameState();
+        state.work();
+        String claim = state.claimMission("daily_work");
+        check(claim.contains("Missão"), "Missão diária não foi resgatada: " + claim);
+        check(state.dailyClaimedMissions.contains("daily_work"), "Missão não foi marcada como resgatada");
+        state.selectProject("travel");
+        double cashBefore = state.cash;
+        state.saveForProject(500);
+        closeTo(state.travelSaved, 500, "Projeto não recebeu o valor guardado");
+        closeTo(state.cash, cashBefore - 500, "Projeto não debitou o saldo");
+        GameState loaded = GameState.fromBackup(state.toBackup());
+        check("travel".equals(loaded.activeProject), "Backup não restaurou o projeto ativo");
+        closeTo(loaded.travelSaved, 500, "Backup não restaurou os valores do projeto");
+    }
+
+    private static void testAdvancedFinance() {
+        GameState state = new GameState();
+        state.cash = 10000;
+        double salaryBefore = state.getSalary();
+        state.takeCourse();
+        check(state.skillLevel == 1 && state.coursesCompleted == 1, "Curso não foi concluído");
+        check(state.getSalary() > salaryBefore, "Curso não melhorou o salário");
+        state.buyAsset("cdb", 1);
+        check(state.totalFeesPaid > 0, "Taxa de compra não foi registrada");
+        Asset cdb = state.findAsset("cdb");
+        cdb.price = cdb.avgCost * 2;
+        state.sellAsset("cdb", 1);
+        check(state.totalTaxesPaid > 0, "Imposto sobre ganho não foi registrado");
+        check(state.getPortfolioReport().contains("Taxas"), "Relatório não mostra taxas");
+        double inflationBefore = state.inflationIndex;
+        state.closeMonth();
+        check(state.inflationIndex > inflationBefore, "Inflação não avançou no fechamento do mês");
+        int profile = state.investorProfile;
+        state.cycleInvestorProfile();
+        check(state.investorProfile != profile, "Perfil de investidor não foi alterado");
+    }
+
+    private static void testCltEvents() {
+        GameState state = new GameState();
+        state.pendingCltEvent = "car";
+        double cashBefore = state.cash;
+        state.resolveCltEvent(1);
+        check(!state.hasPendingCltEvent(), "Imprevisto não foi resolvido");
+        closeTo(state.deferredExpenses, 300, "Despesa adiada não foi registrada");
+        closeTo(state.cash, cashBefore - 100, "Escolha do imprevisto não aplicou o custo");
+        state.pendingCltEvent = "health";
+        cashBefore = state.cash;
+        state.resolveCltEvent(0);
+        closeTo(state.cash, cashBefore - 300, "Despesa médica não foi aplicada");
+    }
+
+    private static void testCustomizationAndChallenges() {
+        GameState state = new GameState();
+        state.darkMode = false;
+        state.soundEnabled = true;
+        state.vibrationEnabled = true;
+        state.language = "en";
+        state.investorProfile = 2;
+        GameState loaded = GameState.fromBackup(state.toBackup());
+        check(!loaded.darkMode && loaded.soundEnabled && loaded.vibrationEnabled,
+                "Backup não restaurou personalização");
+        check("en".equals(loaded.language) && loaded.investorProfile == 2,
+                "Backup não restaurou idioma ou perfil");
+        state.cash = 4000;
+        state.buyAsset("cdb", 1);
+        check(state.completedChallenges.contains("double_6"), "Desafio de dobrar patrimônio não foi concluído");
+        state.restartChallenges();
+        check(state.completedChallenges.isEmpty() && state.failedChallenges.isEmpty(),
+                "Desafios não foram reiniciados");
     }
 
     private static void closeTo(double actual, double expected, String message) {

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rico CLT</string>
+    <string name="app_tagline">Trabaja. Invierte. Construye tu futuro.</string>
+    <string name="balance">Saldo disponible</string>
+    <string name="net_worth">Patrimonio</string>
+    <string name="work_today">Trabajar hoy</string>
+    <string name="close_month">Cerrar mes y pagar cuentas</string>
+    <string name="routine_clt">Rutina CLT</string>
+    <string name="routine_actions">Acciones de la rutina</string>
+    <string name="market_title">Mercado en tiempo real</string>
+    <string name="market_subtitle">Acciones • sigue la tendencia</string>
+    <string name="my_assets">Tus activos</string>
+    <string name="market_news">Eventos y noticias del mercado</string>
+    <string name="missions">Misiones y recompensas</string>
+    <string name="projects">Proyectos y sueños</string>
+    <string name="portfolio">Informe de cartera</string>
+    <string name="challenges">Desafíos de patrimonio</string>
+    <string name="goals">Metas y logros</string>
+    <string name="history_backup">Historial y respaldo</string>
+    <string name="review_tutorial">Repasar tutorial</string>
+    <string name="settings">Configuración</string>
+    <string name="reset">Empezar de nuevo</string>
+    <string name="disclaimer">Juego ficticio para entretenimiento. No es recomendación de inversión.</string>
+    <string name="chart_description">Gráfico de cotizaciones de acciones</string>
+    <string name="buy">Comprar</string>
+    <string name="sell">Vender</string>
+    <string name="quantity">Cantidad</string>
+    <string name="next">Siguiente</string>
+    <string name="skip">Omitir</string>
+    <string name="back">Atrás</string>
+    <string name="finish">Finalizar</string>
+    <string name="tutorial_title_1">¡Bienvenido!</string>
+    <string name="tutorial_message_1">Bienvenido a Rico CLT! En este simulador trabajas, pagas gastos e inviertes para aumentar tu patrimonio.\n\nToca Siguiente para comenzar.</string>
+    <string name="tutorial_title_2">Tu rutina CLT</string>
+    <string name="tutorial_message_2">Toca Trabajar hoy para avanzar días y ganar XP. En Rutina puedes registrar vacaciones, teletrabajo, horas extras y promociones. Al cerrar el mes se calculan salario, gastos e ingresos.</string>
+    <string name="tutorial_title_3">Tu mercado</string>
+    <string name="tutorial_message_3">Compra y vende CDB, acciones, FII, Tesoro, Oro y Cripto ficticia. Las cotizaciones cambian cada día y los eventos de mercado pueden moverlos.</string>
+    <string name="tutorial_title_4">Metas y respaldo</string>
+    <string name="tutorial_message_4">Sigue metas, misiones, proyectos y desafíos. Usa Historial y respaldo para exportar o importar tu partida. ¡Buen juego!</string>
+</resources>

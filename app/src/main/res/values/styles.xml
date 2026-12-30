@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorAccent">@color/primary</item>
         <item name="android:statusBarColor">@color/background_dark</item>
@@ -11,7 +11,7 @@
 
     <style name="PrimaryButton">
         <item name="android:background">@drawable/bg_primary</item>
-        <item name="android:textColor">@color/background_dark</item>
+        <item name="android:textColor">@color/on_primary</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">16sp</item>
         <item name="android:minHeight">48dp</item>
@@ -39,7 +39,7 @@
 
     <style name="SmallPrimaryButton">
         <item name="android:background">@drawable/bg_primary</item>
-        <item name="android:textColor">@color/background_dark</item>
+        <item name="android:textColor">@color/on_primary</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">13sp</item>
         <item name="android:minHeight">40dp</item>

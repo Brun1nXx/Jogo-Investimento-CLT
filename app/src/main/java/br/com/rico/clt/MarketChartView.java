@@ -33,22 +33,23 @@ public class MarketChartView extends View {
     }
 
     private void initPaints() {
-        gridPaint.setColor(Color.rgb(39, 69, 83));
+        gridPaint.setColor(getResources().getColor(R.color.chart_grid));
         gridPaint.setStrokeWidth(Math.max(1f, density));
 
-        linePaint.setColor(Color.rgb(53, 208, 165));
+        int primary = getResources().getColor(R.color.primary);
+        linePaint.setColor(primary);
         linePaint.setStyle(Paint.Style.STROKE);
         linePaint.setStrokeWidth(3 * density);
         linePaint.setStrokeCap(Paint.Cap.ROUND);
         linePaint.setStrokeJoin(Paint.Join.ROUND);
 
-        fillPaint.setColor(Color.argb(45, 53, 208, 165));
+        fillPaint.setColor(Color.argb(45, Color.red(primary), Color.green(primary), Color.blue(primary)));
         fillPaint.setStyle(Paint.Style.FILL);
 
-        pointPaint.setColor(Color.rgb(255, 200, 87));
+        pointPaint.setColor(getResources().getColor(R.color.gold));
         pointPaint.setStyle(Paint.Style.FILL);
 
-        textPaint.setColor(Color.rgb(169, 192, 200));
+        textPaint.setColor(getResources().getColor(R.color.muted));
         textPaint.setTextSize(14 * density);
         textPaint.setTextAlign(Paint.Align.CENTER);
     }

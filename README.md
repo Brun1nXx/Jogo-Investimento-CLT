@@ -1,10 +1,10 @@
-# Rico CLT 2.0
+# Rico CLT 3.0
 
-Um jogo para Android que combina **rotina de CLT** e **investimentos fictícios**. Trabalhe 20 dias por mês, receive salário proporcional, pague despesas, acompanhe eventos de mercado e construa sua carteira.
+Um jogo para Android que combina **rotina de CLT**, **investimentos fictícios**, **metas** e **personalização**. Trabalhe 20 dias por mês, pague despesas, enfrente imprevistos e construa sua carteira.
 
 ## APK pronto
 
-O arquivo **`RicoCLT.apk`** é a versão 2.0, gerada e assinada, compatível com Android 6.0 ou superior.
+O arquivo **`RicoCLT.apk`** é a versão 3.0, gerada e assinada, compatível com Android 6.0 ou superior.
 
 1. Baixe o APK para o celular.
 2. Se o Android solicitar, permita a instalação de fontes desconhecidas.
@@ -15,38 +15,46 @@ O arquivo **`RicoCLT.apk`** é a versão 2.0, gerada e assinada, compatível com
 
 O APK de demonstração usa uma chave local de assinatura. Para publicar na Play Store, gere uma chave de release própria.
 
-## Novidades da versão 2.0
+## Novidades da versão 3.0
 
-- **Tutorial inicial** em quatro etapas, que também pode ser revisado pelo menu.
-- **Metas e conquistas:** reserva de emergência, primeiro investimento, entrada de imóvel, aposentadoria, patrimônio de um milhão, diversificação, nível e tempo de jogo.
-- **Eventos de mercado:** crises, altas e notícias que alteram as cotações.
-- **Seis ativos:** CDB, ações, FII, Tesouro, Ouro e Cripto fictícia.
-- **Rotina CLT completa:** trabalho presencial, home office, férias, horas extras, promoções, aluguel, contas, saúde, seguro e impostos.
-- **Histórico mensal com gráfico** e **backup exportável/importável** em arquivo de texto.
-- Também incluída: **agenda semanal**, três níveis de dificuldade, notificações do fechamento do mês e opção de texto maior.
+- **Missões diárias e semanais** com progresso e recompensas em dinheiro.
+- **Imprevistos de CLT** com escolhas: demissão, saúde, carro e equipamento.
+- **Perfil de investidor** conservador, moderado ou arrojado, alterando a volatilidade.
+- **Inflação e taxa básica** atualizadas mensalmente, com valor real do patrimônio.
+- **Taxas de compra/venda e imposto sobre ganho de capital**, com resultado líquido.
+- **Cursos e habilidades** que consomem um dia, custam dinheiro e melhoram salário e XP.
+- **Projetos e sonhos** para carro, viagem, reforma da casa e viagem dos sonhos.
+- **Relatório da carteira** com retorno, melhor/pior ativo, risco, taxas e impostos.
+- **Desafios de patrimônio** com prazo, recompensas e opção de reinício.
+- **Personalização:** tema claro/escuro, som, vibração, texto maior e interface/tutorial em português, inglês e espanhol.
+
+A versão também mantém tutorial, metas, conquistas, eventos de mercado, seis ativos, histórico, backup, agenda semanal, notificações e três dificuldades.
 
 ## Como jogar
 
-- **Trabalhar hoje** avança um dia, gera XP e mexe com as cotações. Às vezes aparece um bônus.
-- Em **Ações da rotina**, você registra férias, home office, horas extras e pedidos de promoção.
-- A cada 20 dias de XP você sobe de nível e recebe um salário maior.
-- **Fechar mês e pagar contas** calcula salário e extras, debita despesas e credita rendimentos dos ativos.
-- Toque em **Comprar** ou **Vender** em cada ativo e informe a quantidade.
-- O patrimônio é o saldo em dinheiro somado ao valor atual dos ativos.
-- O progresso é salvo automaticamente no aparelho. **Recomeçar do zero** apaga a partida.
+- **Trabalhar hoje** avança um dia, gera XP e mexe com as cotações.
+- Em **Ações da rotina**, registre férias, home office, horas extras, promoção ou faça um curso.
+- Imprevistos aparecem com duas opções de decisão e consequências diferentes.
+- **Fechar mês e pagar contas** calcula salário e extras, debita despesas e credita rendimentos.
+- Use **Missões e recompensas** para resgatar objetivos concluídos.
+- Use **Projetos e sonhos** para escolher um objetivo e guardar dinheiro para ele.
+- Use **Relatório da carteira** para analisar retorno, risco e resultado financeiro.
+- Use **Desafios de patrimônio** para acompanhar prazos e reiniciar os desafios.
+- Em **Configurações**, altere perfil, dificuldade, tema, som, vibração, idioma e notificações.
+- O progresso é salvo automaticamente. **Recomeçar do zero** apaga a partida.
 
 ## Backup e histórico
 
 1. Toque em **Histórico e backup**.
-2. Para ver a evolução, escolha **Ver histórico**.
-3. Para guardar uma cópia, escolha **Exportar backup** e selecione um local no celular.
-4. Para restaurar, escolha **Importar backup** e selecione o arquivo exportado.
+2. Escolha **Ver histórico** para acompanhar a evolução do patrimônio.
+3. Escolha **Exportar backup** para salvar uma cópia em um arquivo de texto.
+4. Escolha **Importar backup** para restaurar a partida.
 
-O backup contém a partida, ativos, histórico, metas/conquistas e configurações. Não é necessário dar permissão de armazenamento ao aplicativo.
+O backup inclui ativos, histórico, metas, conquistas, missões, projetos, desafios, economia e configurações. Não é necessário dar permissão de armazenamento ao aplicativo.
 
 ## Testes e build
 
-Os testes das regras financeiras e de backup não precisam de um aparelho Android:
+Os testes das regras financeiras, missões, imprevistos, projetos e backups não precisam de um aparelho Android:
 
 ```bash
 ./test_game.sh

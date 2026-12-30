@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rico CLT</string>
+    <string name="app_tagline">Work. Invest. Build your future.</string>
+    <string name="balance">Available balance</string>
+    <string name="net_worth">Net worth</string>
+    <string name="work_today">Work today</string>
+    <string name="close_month">Close month and pay bills</string>
+    <string name="routine_clt">CLT routine</string>
+    <string name="routine_actions">Routine actions</string>
+    <string name="market_title">Live market</string>
+    <string name="market_subtitle">Stocks • follow the trend</string>
+    <string name="my_assets">Your assets</string>
+    <string name="market_news">Market events and news</string>
+    <string name="missions">Missions and rewards</string>
+    <string name="projects">Projects and dreams</string>
+    <string name="portfolio">Portfolio report</string>
+    <string name="challenges">Wealth challenges</string>
+    <string name="goals">Goals and achievements</string>
+    <string name="history_backup">History and backup</string>
+    <string name="review_tutorial">Review tutorial</string>
+    <string name="settings">Settings</string>
+    <string name="reset">Start over</string>
+    <string name="disclaimer">Fictional game for entertainment. Not investment advice.</string>
+    <string name="chart_description">Stock price chart</string>
+    <string name="buy">Buy</string>
+    <string name="sell">Sell</string>
+    <string name="quantity">Quantity</string>
+    <string name="next">Next</string>
+    <string name="skip">Skip</string>
+    <string name="back">Back</string>
+    <string name="finish">Finish</string>
+    <string name="tutorial_title_1">Welcome!</string>
+    <string name="tutorial_message_1">Welcome to Rico CLT! In this simulator you work, pay expenses and invest to grow your net worth.\n\nTap Next to begin.</string>
+    <string name="tutorial_title_2">Your CLT routine</string>
+    <string name="tutorial_message_2">Tap Work today to advance days and earn XP. In Routine you can record vacation, home office, overtime and promotion requests. When you close the month, salary, expenses and income are calculated.</string>
+    <string name="tutorial_title_3">Your market</string>
+    <string name="tutorial_message_3">Buy and sell CDB, stocks, FII, Treasury, Gold and fictional Crypto. Prices change every day and market events can move them.</string>
+    <string name="tutorial_title_4">Goals and backup</string>
+    <string name="tutorial_message_4">Follow goals, missions, projects and challenges. Use History and backup to export or import your game. Have fun!</string>
+</resources>

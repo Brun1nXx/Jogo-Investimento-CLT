@@ -36,8 +36,8 @@ mkdir -p "$BUILD"/{compiled,generated,classes,dex} "$ROOT/.signing"
   --java "$BUILD/generated" \
   --min-sdk-version 23 \
   --target-sdk-version 34 \
-  --version-code 2 \
-  --version-name "2.0" \
+  --version-code 3 \
+  --version-name "3.0" \
   "$BUILD/compiled/res.zip"
 
 mapfile -t JAVA_SOURCES < <(find "$ROOT/app/src/main/java" "$BUILD/generated" -name '*.java' -print | sort)
@@ -65,5 +65,6 @@ fi
 "$APKSIGNER" verify --verbose "$BUILD/RicoCLT.apk"
 cp "$BUILD/RicoCLT.apk" "$ROOT/RicoCLT.apk"
 
-"$AAPT2" dump badging "$ROOT/RicoCLT.apk" | head -8
+"$AAPT2" dump badging "$ROOT/RicoCLT.apk" > "$BUILD/badging.txt"
+head -8 "$BUILD/badging.txt"
 echo "APK pronto: $ROOT/RicoCLT.apk"
