@@ -1,27 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
-<TabHost xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/tabHost"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background">
-    <LinearLayout
+    android:background="@color/background"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:id="@+id/tabContent"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
-        <TabWidget
-            android:id="@android:id/tabs"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-        <FrameLayout
-            android:id="@android:id/tabcontent"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1">
-            <include layout="@layout/tab_home" />
-            <include layout="@layout/tab_routine" />
-            <include layout="@layout/tab_market" />
-            <include layout="@layout/tab_goals" />
-            <include layout="@layout/tab_profile" />
-        </FrameLayout>
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <include layout="@layout/tab_home" />
+        <include layout="@layout/tab_routine" />
+        <include layout="@layout/tab_market" />
+        <include layout="@layout/tab_goals" />
+        <include layout="@layout/tab_profile" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/tabBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/background_dark"
+        android:orientation="horizontal"
+        android:padding="6dp">
+        <Button
+            android:id="@+id/tabButtonHome"
+            style="@style/TabButton"
+            android:layout_width="0dp"
+            android:layout_height="64dp"
+            android:layout_margin="3dp"
+            android:layout_weight="1"
+            android:drawableTop="@drawable/ic_tab_home"
+            android:text="@string/tab_home" />
+        <Button
+            android:id="@+id/tabButtonRoutine"
+            style="@style/TabButton"
+            android:layout_width="0dp"
+            android:layout_height="64dp"
+            android:layout_margin="3dp"
+            android:layout_weight="1"
+            android:drawableTop="@drawable/ic_tab_routine"
+            android:text="@string/tab_routine" />
+        <Button
+            android:id="@+id/tabButtonMarket"
+            style="@style/TabButton"
+            android:layout_width="0dp"
+            android:layout_height="64dp"
+            android:layout_margin="3dp"
+            android:layout_weight="1"
+            android:drawableTop="@drawable/ic_tab_market"
+            android:text="@string/tab_market" />
+        <Button
+            android:id="@+id/tabButtonGoals"
+            style="@style/TabButton"
+            android:layout_width="0dp"
+            android:layout_height="64dp"
+            android:layout_margin="3dp"
+            android:layout_weight="1"
+            android:drawableTop="@drawable/ic_tab_goals"
+            android:text="@string/tab_goals" />
+        <Button
+            android:id="@+id/tabButtonProfile"
+            style="@style/TabButton"
+            android:layout_width="0dp"
+            android:layout_height="64dp"
+            android:layout_margin="3dp"
+            android:layout_weight="1"
+            android:drawableTop="@drawable/ic_tab_profile"
+            android:text="@string/tab_profile" />
     </LinearLayout>
-</TabHost>
+</LinearLayout>

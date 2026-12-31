@@ -25,6 +25,7 @@ public class Asset {
         this.volatility = volatility;
         this.incomeRate = incomeRate;
         this.price = basePrice;
+        this.history.add((float) basePrice);
     }
 
     public Asset(String id, String name, String description, double basePrice, double volatility) {

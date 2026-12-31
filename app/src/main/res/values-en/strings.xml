@@ -30,14 +30,16 @@
     <string name="skip">Skip</string>
     <string name="back">Back</string>
     <string name="finish">Finish</string>
-    <string name="tutorial_title_1">Welcome!</string>
-    <string name="tutorial_message_1">Welcome to Rico CLT! In this simulator you work, pay expenses and invest to grow your net worth.\n\nTap Next to begin.</string>
-    <string name="tutorial_title_2">Your CLT routine</string>
-    <string name="tutorial_message_2">Tap Work today to advance days and earn XP. In Routine you can record vacation, home office, overtime and promotion requests. When you close the month, salary, expenses and income are calculated.</string>
+    <string name="tutorial_title_1">Welcome to Rico CLT 5.1!</string>
+    <string name="tutorial_message_1">Use the Home, Routine, Market, Goals and Profile tabs. You work, pay bills, invest and develop your character.\n\nTap Next to begin.</string>
+    <string name="tutorial_title_2">Routine, career and wellbeing</string>
+    <string name="tutorial_message_2">Work to earn XP and advance your career. Energy, mood, health, family and relationships change with your choices. Paid vacation is limited; overtime consumes a day.</string>
     <string name="tutorial_title_3">Your market</string>
-    <string name="tutorial_message_3">Buy and sell CDB, stocks, FII, Treasury, Gold and fictional Crypto. Prices change every day and market events can move them.</string>
-    <string name="tutorial_title_4">Goals and backup</string>
-    <string name="tutorial_message_4">Follow goals, missions, projects and challenges. Use History and backup to export or import your game. Have fun!</string>
+    <string name="tutorial_message_3">Select an asset to see its chart, return, income and volatility. Buy and sell CDB, stocks, FII, Treasury, Gold and fictional Crypto.</string>
+    <string name="tutorial_title_4">Goals without duplicate rewards</string>
+    <string name="tutorial_message_4">Missions count progress from the current period. Challenges can be restarted, but each reward is paid only once. Close the month only after 20 days.</string>
+    <string name="tutorial_title_5">Character and backup</string>
+    <string name="tutorial_message_5">In Profile you can edit your name, read the journal, review your career and back up your game. Export a copy so you do not lose your progress. Have fun!</string>
     <string name="tab_home">Home</string>
     <string name="tab_routine">Routine</string>
     <string name="tab_market">Market</string>
@@ -47,4 +49,9 @@
     <string name="story">Journal</string>
     <string name="equipment">Equipment shop</string>
     <string name="edit_name">Edit character name</string>
+    <string name="select_asset">Select asset</string>
+    <string name="family_time">Spend time with family (R$ 50)</string>
+    <string name="chart_waiting">Waiting for quotes...</string>
+    <string name="monthly_summary">Monthly summary</string>
+    <string name="maximum">Max.</string>
 </resources>

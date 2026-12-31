@@ -3,12 +3,12 @@
     <color name="background">#0B1724</color>
     <color name="background_dark">#07111C</color>
     <color name="card">#132B3A</color>
-    <color name="card_stroke">#214657</color>
+    <color name="card_stroke">#35596A</color>
     <color name="primary">#35D0A5</color>
     <color name="primary_dark">#159A7C</color>
-    <color name="secondary">#1D4052</color>
+    <color name="secondary">#284B5C</color>
     <color name="text">#F4F8F7</color>
-    <color name="muted">#A9C0C8</color>
+    <color name="muted">#C2D4D8</color>
     <color name="gold">#FFC857</color>
     <color name="danger">#E06C75</color>
     <color name="white">#FFFFFF</color>

@@ -14,6 +14,8 @@ import java.util.Random;
  */
 public class GameState {
     public static final int WORK_DAYS_PER_MONTH = 20;
+    public static final int PAID_VACATION_DAYS_PER_MONTH = 5;
+    public static final int MAX_PROMOTION_LEVEL = 4;
     public static final double BASE_SALARY = 2500;
     public static final double RENT = 900;
     public static final double BILLS = 450;
@@ -24,7 +26,7 @@ public class GameState {
     public static final int DIFFICULTY_NORMAL = 1;
     public static final int DIFFICULTY_HARD = 2;
 
-    private static final String FORMAT_VERSION = "4";
+    private static final String FORMAT_VERSION = "5";
     private static final double BUY_FEE_RATE = 0.01;
     private static final double SELL_FEE_RATE = 0.01;
     private static final double CAPITAL_GAINS_RATE = 0.15;
@@ -38,6 +40,11 @@ public class GameState {
             "Nível 5", "Patrimônio de um milhão", "Carteira diversificada",
             "Seis meses de jogo", "Backup criado"
     };
+
+    private String getAchievementName(int index) {
+        return index >= 0 && index < ACHIEVEMENT_NAMES.length
+                ? T(ACHIEVEMENT_NAMES[index]) : "";
+    }
 
     public int month = 1;
     public int elapsedDays = 0;
@@ -90,7 +97,19 @@ public class GameState {
     public int mood = 70;
     public int streak = 0;
     public int equipmentLevel = 0;
+    public int performance = 50;
+    public int workload = 20;
+    public int health = 100;
+    public int familyScore = 50;
+    public int relationshipScore = 50;
+    public int lastLeisureDay = -1;
+    public int lastFamilyDay = -1;
+    public String delayedEvent = "";
+    public int delayedEventMonth = 0;
     public ArrayList<String> storyLog = new ArrayList<>();
+    public ArrayList<String> rewardedChallenges = new ArrayList<>();
+    public java.util.HashMap<String, Double> dailyMissionProgress = new java.util.HashMap<>();
+    public java.util.HashMap<String, Double> weeklyMissionProgress = new java.util.HashMap<>();
 
     public ArrayList<Asset> assets = new ArrayList<>();
     public ArrayList<HistoryEntry> history = new ArrayList<>();
@@ -107,43 +126,38 @@ public class GameState {
 
     private void createAssets() {
         assets.clear();
-        assets.add(new Asset("cdb", "CDB", "Renda fixa • oscilação baixa • juros mensais",
-                100, 0.035, 0.002));
-        assets.add(new Asset("acoes", "Ações", "Renda variável • potencial de alta",
-                80, 0.12, 0));
-        assets.add(new Asset("fii", "FII", "Imóveis • dividendos mensais",
-                120, 0.07, 0.005));
-        assets.add(new Asset("tesouro", "Tesouro", "Títulos públicos • renda fixa",
-                150, 0.025, 0.003));
-        assets.add(new Asset("ouro", "Ouro", "Proteção contra inflação • oscilação média",
-                200, 0.06, 0));
-        assets.add(new Asset("cripto", "Cripto", "Ativo fictício • risco e volatilidade altos",
-                50, 0.25, 0));
+        String[] ids = {"cdb", "acoes", "fii", "tesouro", "ouro", "cripto"};
+        for (String id : ids) {
+            Asset asset = newAsset(id);
+            if (asset != null) {
+                assets.add(asset);
+            }
+        }
     }
 
-    private static Asset newAsset(String id) {
+    private Asset newAsset(String id) {
         if ("cdb".equals(id)) {
-            return new Asset("cdb", "CDB", "Renda fixa • oscilação baixa • juros mensais",
+            return new Asset("cdb", "CDB", T("Renda fixa • oscilação baixa • juros mensais"),
                     100, 0.035, 0.002);
         }
         if ("acoes".equals(id)) {
-            return new Asset("acoes", "Ações", "Renda variável • potencial de alta",
+            return new Asset("acoes", T("Ações"), T("Renda variável • potencial de alta"),
                     80, 0.12, 0);
         }
         if ("fii".equals(id)) {
-            return new Asset("fii", "FII", "Imóveis • dividendos mensais",
+            return new Asset("fii", "FII", T("Imóveis • dividendos mensais"),
                     120, 0.07, 0.005);
         }
         if ("tesouro".equals(id)) {
-            return new Asset("tesouro", "Tesouro", "Títulos públicos • renda fixa",
+            return new Asset("tesouro", T("Tesouro"), T("Títulos públicos • renda fixa"),
                     150, 0.025, 0.003);
         }
         if ("ouro".equals(id)) {
-            return new Asset("ouro", "Ouro", "Proteção contra inflação • oscilação média",
+            return new Asset("ouro", T("Ouro"), T("Proteção contra inflação • oscilação média"),
                     200, 0.06, 0);
         }
         if ("cripto".equals(id)) {
-            return new Asset("cripto", "Cripto", "Ativo fictício • risco e volatilidade altos",
+            return new Asset("cripto", T("Cripto"), T("Ativo fictício • risco e volatilidade altos"),
                     50, 0.25, 0);
         }
         return null;
@@ -168,7 +182,16 @@ public class GameState {
     }
 
     public int getPaidDays() {
-        return Math.min(WORK_DAYS_PER_MONTH, daysWorked + vacationDays);
+        int paidVacation = Math.min(vacationDays, PAID_VACATION_DAYS_PER_MONTH);
+        return Math.min(WORK_DAYS_PER_MONTH, daysWorked + paidVacation);
+    }
+
+    public int getUnpaidVacationDays() {
+        return Math.max(0, vacationDays - PAID_VACATION_DAYS_PER_MONTH);
+    }
+
+    public boolean canCloseMonth() {
+        return elapsedDays >= WORK_DAYS_PER_MONTH;
     }
 
     public double getMonthSalary() {
@@ -208,22 +231,57 @@ public class GameState {
         return Math.max(0, asset.incomeRate + (benchmarkRate - 0.008));
     }
 
+    public double getAssetMonthlyIncome(Asset asset) {
+        if (asset == null) {
+            return 0;
+        }
+        return asset.quantity * asset.price * getEffectiveIncomeRate(asset);
+    }
+
     public double getMonthlyIncome() {
         double result = 0;
         for (Asset asset : assets) {
-            result += asset.quantity * asset.price * getEffectiveIncomeRate(asset);
+            result += getAssetMonthlyIncome(asset);
         }
         return result;
     }
 
+    public double getMonthlyDividends() {
+        double result = 0;
+        for (Asset asset : assets) {
+            if ("fii".equals(asset.id)) {
+                result += getAssetMonthlyIncome(asset);
+            }
+        }
+        return result;
+    }
+
+    public double getAssetReturn(Asset asset) {
+        if (asset == null || asset.avgCost <= 0 || asset.quantity <= 0) {
+            return 0;
+        }
+        return (asset.price - asset.avgCost) / asset.avgCost * 100;
+    }
+
+    public String getAssetReport(Asset asset) {
+        if (asset == null) {
+            return T("Ativo não encontrado.");
+        }
+        return asset.name + T("\nPreço: ") + money(asset.price) + T("  •  Quantidade: ") + asset.quantity
+                + T("\nPreço médio: ") + money(asset.avgCost)
+                + T("\nRetorno: ") + String.format(Locale.getDefault(), "%.2f", getAssetReturn(asset)) + "%"
+                + T("\nRendimento mensal da posição: ") + money(getAssetMonthlyIncome(asset))
+                + T("\nVolatilidade: ") + percent(asset.volatility);
+    }
+
     public String getDifficultyName() {
         if (difficulty == DIFFICULTY_EASY) {
-            return "Iniciante";
+            return T("Iniciante");
         }
         if (difficulty == DIFFICULTY_HARD) {
-            return "Avançado";
+            return T("Avançado");
         }
-        return "Intermediário";
+        return T("Intermediário");
     }
 
     public void cycleDifficulty() {
@@ -232,12 +290,12 @@ public class GameState {
 
     public String getInvestorProfileName() {
         if (investorProfile == 0) {
-            return "Conservador";
+            return T("Conservador");
         }
         if (investorProfile == 2) {
-            return "Arrojado";
+            return T("Arrojado");
         }
-        return "Moderado";
+        return T("Moderado");
     }
 
     public void cycleInvestorProfile() {
@@ -259,9 +317,9 @@ public class GameState {
             return "English";
         }
         if ("es".equals(language)) {
-            return "Español";
+            return T("Español");
         }
-        return "Português";
+        return T("Português");
     }
 
     public void setPlayerName(String name) {
@@ -277,15 +335,15 @@ public class GameState {
 
     public String getEquipmentName() {
         if (equipmentLevel >= 3) {
-            return "Escritório inteligente";
+            return T("Escritório inteligente");
         }
         if (equipmentLevel == 2) {
-            return "Home office completo";
+            return T("Home office completo");
         }
         if (equipmentLevel == 1) {
-            return "Notebook profissional";
+            return T("Notebook profissional");
         }
-        return "Notebook básico";
+        return T("Notebook básico");
     }
 
     public int getEquipmentCost() {
@@ -294,17 +352,17 @@ public class GameState {
 
     public String buyEquipment() {
         if (equipmentLevel >= 3) {
-            return "Você já possui o melhor equipamento do jogo.";
+            return T("Você já possui o melhor equipamento do jogo.");
         }
         int cost = getEquipmentCost();
         if (cash < cost) {
-            return "Saldo insuficiente. Equipamento custa " + money(cost) + ".";
+            return T("Saldo insuficiente. Equipamento custa ") + money(cost) + ".";
         }
         cash -= cost;
         equipmentLevel++;
         changeLife(0, 10);
-        String result = "Equipamento melhorado: " + getEquipmentName()
-                + ". Salário e XP de trabalho aumentaram.";
+        String result = T("Equipamento melhorado: ") + getEquipmentName()
+                + T(". Salário e XP de trabalho aumentaram.");
         lastEvent = result;
         addStory(result);
         checkProgress();
@@ -312,9 +370,9 @@ public class GameState {
     }
 
     public String getLifeSummary() {
-        return playerName + "  •  Nível " + getLevel() + "  •  Energia " + energy
-                + "%  •  Humor " + mood + "% (" + getMoodName() + ")"
-                + "  •  Sequência " + streak + " dias";
+        return playerName + T("  •  Nível ") + getLevel() + T("  •  Energia ") + energy
+                + T("%  •  Humor ") + mood + "% (" + getMoodName() + ")"
+                + T("  •  Sequência ") + streak + T(" dias");
     }
 
     /** XP do próximo dia de trabalho: descanso, humor e constância mudam a recompensa. */
@@ -338,42 +396,110 @@ public class GameState {
 
     public String getMoodName() {
         if (mood >= 80) {
-            return "animado";
+            return T("animado");
         }
         if (mood < 30) {
-            return "desanimado";
+            return T("desanimado");
         }
-        return "estável";
+        return T("estável");
     }
 
     public String getEnergyAdvice() {
         if (energy < 30) {
-            return "Você está cansado: o trabalho rende menos XP. Descanse ou use as férias.";
+            return T("Você está cansado: o trabalho rende menos XP. Descanse ou use as férias.");
         }
         if (energy < 60) {
-            return "Sua energia está intermediária. Um momento de lazer pode ajudar.";
+            return T("Sua energia está intermediária. Um momento de lazer pode ajudar.");
         }
-        return "Você está com energia suficiente para produzir mais XP.";
+        return T("Você está com energia suficiente para produzir mais XP.");
+    }
+
+    public String getCareerPositionName() {
+        if (promotionLevel >= 4) {
+            return T("Gerente");
+        }
+        if (promotionLevel == 3) {
+            return T("Líder de equipe");
+        }
+        if (promotionLevel == 2) {
+            return T("Analista");
+        }
+        if (promotionLevel == 1) {
+            return T("Assistente");
+        }
+        return T("Estagiário");
+    }
+
+    public int getPromotionRequiredLevel() {
+        return 3 + promotionLevel;
+    }
+
+    public int getPromotionRequiredSkill() {
+        return promotionLevel + 1;
+    }
+
+    public int getPromotionRequiredPerformance() {
+        return 50 + promotionLevel * 10;
+    }
+
+    public String getPromotionRequirementText() {
+        if (promotionLevel >= MAX_PROMOTION_LEVEL) {
+            return T("Cargo máximo alcançado.");
+        }
+        return T("Requisitos: nível ") + getPromotionRequiredLevel() + T(", habilidade ")
+                + getPromotionRequiredSkill() + T(" e desempenho ") + getPromotionRequiredPerformance() + "%.";
+    }
+
+    public String getCareerReport() {
+        return T("Cargo: ") + getCareerPositionName() + T("\nDesempenho: ") + performance
+                + T("%  •  Carga de trabalho: ") + workload + "%\n"
+                + getPromotionRequirementText();
+    }
+
+    public String getCharacterReport() {
+        return getLifeSummary() + T("\nSaúde: ") + health + T("%  •  Família: ") + familyScore
+                + T("%  •  Relacionamentos: ") + relationshipScore + "%\n" + getCareerReport();
     }
 
     /** Lazer não consome um dia de trabalho, mas usa dinheiro e recupera energia e humor. */
     public String takeLeisure() {
+        if (lastLeisureDay == currentDayKey()) {
+            return T("Você já teve um momento de lazer hoje. Amanhã será uma nova oportunidade.");
+        }
         if (cash < 100) {
-            return "Saldo insuficiente para um momento de lazer. Custo: R$ 100,00.";
+            return T("Saldo insuficiente para um momento de lazer. Custo: R$ 100,00.");
         }
         if (energy >= 95 && mood >= 95) {
-            return "Você já está descansado e animado. Guarde seu dinheiro para outros planos.";
+            return T("Você já está descansado e animado. Guarde seu dinheiro para outros planos.");
         }
         cash -= 100;
+        lastLeisureDay = currentDayKey();
         changeLife(20, 25);
-        lastEvent = "Tarde de lazer e descanso: +20 de energia e +25 de humor.";
+        changeWellbeing(8, 3, 5);
+        lastEvent = T("Tarde de lazer e descanso: +20 de energia e +25 de humor.");
+        addStory(lastEvent);
+        return lastEvent;
+    }
+
+    public String spendTimeWithFamily() {
+        if (lastFamilyDay == currentDayKey()) {
+            return T("Você já passou tempo com sua família hoje.");
+        }
+        if (cash < 50) {
+            return T("Saldo insuficiente para uma saída em família. Custo: R$ 50,00.");
+        }
+        cash -= 50;
+        lastFamilyDay = currentDayKey();
+        changeLife(5, 12);
+        changeWellbeing(3, 15, 10);
+        lastEvent = T("Tempo em família fortaleceu os vínculos e melhorou seu humor.");
         addStory(lastEvent);
         return lastEvent;
     }
 
     public String getStoryLogText() {
         if (storyLog.isEmpty()) {
-            return "Seu diário está vazio. Trabalhe, estude e viva novas histórias.";
+            return T("Seu diário está vazio. Trabalhe, estude e viva novas histórias.");
         }
         StringBuilder result = new StringBuilder();
         int start = Math.max(0, storyLog.size() - 15);
@@ -388,14 +514,34 @@ public class GameState {
         mood = clamp(mood + moodDelta, 0, 100);
     }
 
+    private void changeWellbeing(int healthDelta, int familyDelta, int relationshipDelta) {
+        health = clamp(health + healthDelta, 0, 100);
+        familyScore = clamp(familyScore + familyDelta, 0, 100);
+        relationshipScore = clamp(relationshipScore + relationshipDelta, 0, 100);
+    }
+
+    private int currentDayKey() {
+        return month * 100 + elapsedDays;
+    }
+
     private void addStory(String text) {
         if (text == null || text.trim().isEmpty()) {
             return;
         }
-        storyLog.add("Mês " + month + ": " + text);
+        storyLog.add(T("Mês ") + month + ": " + text);
         if (storyLog.size() > 40) {
             storyLog.remove(0);
         }
+    }
+
+    private String appendEventDetail(String base, String detail) {
+        if (base == null || base.trim().isEmpty()) {
+            return detail == null ? "" : detail;
+        }
+        if (detail == null || detail.trim().isEmpty()) {
+            return base;
+        }
+        return base + (base.endsWith("\n") ? "" : "\n") + detail.trim();
     }
 
     private double getProfileRiskMultiplier() {
@@ -417,8 +563,8 @@ public class GameState {
     }
 
     public String getEconomyText() {
-        return "Inflação mensal: " + percent(inflationRate) + "  •  Taxa básica: "
-                + percent(benchmarkRate) + "  •  Índice de preços: "
+        return T("Inflação mensal: ") + percent(inflationRate) + T("  •  Taxa básica: ")
+                + percent(benchmarkRate) + T("  •  Índice de preços: ")
                 + String.format(Locale.getDefault(), "%.2f", inflationIndex);
     }
 
@@ -428,31 +574,35 @@ public class GameState {
 
     public String takeCourse() {
         if (elapsedDays >= WORK_DAYS_PER_MONTH) {
-            return "O mês já foi completo. Feche o mês para começar outro.";
+            return T("O mês já foi completo. Feche o mês para começar outro.");
         }
         int cost = getCourseCost();
         if (cash < cost) {
-            return "Saldo insuficiente para fazer o curso. Custo: " + money(cost) + ".";
+            return T("Saldo insuficiente para fazer o curso. Custo: ") + money(cost) + ".";
         }
         cash -= cost;
         elapsedDays++;
         daysWorked++;
+        recordWorkMissions();
         skillLevel++;
         coursesCompleted++;
         streak++;
+        performance = clamp(performance + 8, 0, 100);
+        workload = clamp(workload + 3, 0, 100);
         changeLife(-10, 5);
+        changeWellbeing(-3, -1, -1);
         int oldLevel = getLevel();
         xp += 5 + skillLevel + equipmentLevel;
         marketTick();
         maybeTriggerCltEvent();
         if (getLevel() > oldLevel) {
-            lastEvent = currentEvent + " Você concluiu um curso e subiu de nível!";
+            lastEvent = appendEventDetail(currentEvent, T(" Você concluiu um curso e subiu de nível!"));
         } else {
-            lastEvent = currentEvent + " Curso concluído! Habilidade nível " + skillLevel + ".";
+            lastEvent = appendEventDetail(currentEvent, T(" Curso concluído! Habilidade nível ") + skillLevel + ".");
         }
-        addStory("Concluíram um curso e melhoraram as habilidades.");
+        addStory(T("Concluíram um curso e melhoraram as habilidades."));
         checkProgress();
-        return "Curso concluído! Custo: " + money(cost) + "  •  Habilidade: " + skillLevel;
+        return T("Curso concluído! Custo: ") + money(cost) + T("  •  Habilidade: ") + skillLevel;
     }
 
     private static String percent(double value) {
@@ -487,18 +637,18 @@ public class GameState {
 
     public String getProjectName(String id) {
         if ("car".equals(id)) {
-            return "Carro";
+            return T("Carro");
         }
         if ("travel".equals(id)) {
-            return "Viagem";
+            return T("Viagem");
         }
         if ("home".equals(id)) {
-            return "Reforma da casa";
+            return T("Reforma da casa");
         }
         if ("dream_trip".equals(id)) {
-            return "Viagem dos sonhos";
+            return T("Viagem dos sonhos");
         }
-        return "Projeto";
+        return T("Projeto");
     }
 
     public double getProjectTarget(String id) {
@@ -551,33 +701,34 @@ public class GameState {
 
     public String selectProject(String id) {
         if (!java.util.Arrays.asList(PROJECT_IDS).contains(id)) {
-            return "Projeto não encontrado.";
+            return T("Projeto não encontrado.");
         }
         activeProject = id;
-        lastEvent = "Projeto selecionado: " + getProjectName(id) + ".";
+        lastEvent = T("Projeto selecionado: ") + getProjectName(id) + ".";
         return lastEvent;
     }
 
     public String saveForProject(double amount) {
-        if (amount <= 0) {
-            return "Informe um valor maior que zero.";
+        if (Double.isNaN(amount) || Double.isInfinite(amount) || amount <= 0) {
+            return T("Informe um valor maior que zero.");
         }
         if (amount > cash) {
-            return "Saldo insuficiente para guardar esse valor.";
+            return T("Saldo insuficiente para guardar esse valor.");
         }
         if (completedProjects.contains(activeProject)) {
-            return "Este projeto já foi concluído. Selecione outro projeto.";
+            return T("Este projeto já foi concluído. Selecione outro projeto.");
         }
         double saved = getProjectSaved(activeProject) + amount;
         setProjectSaved(activeProject, saved);
         cash -= amount;
+        recordMission("daily_save", amount);
         if (saved >= getProjectTarget(activeProject)
                 && !completedProjects.contains(activeProject)) {
             completedProjects.add(activeProject);
-            lastEvent = "Projeto realizado: " + getProjectName(activeProject) + "!";
+            lastEvent = T("Projeto realizado: ") + getProjectName(activeProject) + "!";
         } else {
-            lastEvent = "Guardado para " + getProjectName(activeProject) + ": "
-                    + money(saved) + " de " + money(getProjectTarget(activeProject)) + ".";
+            lastEvent = T("Guardado para ") + getProjectName(activeProject) + ": "
+                    + money(saved) + T(" de ") + money(getProjectTarget(activeProject)) + ".";
         }
         addStory(lastEvent);
         checkProgress();
@@ -590,118 +741,150 @@ public class GameState {
             double saved = getProjectSaved(id);
             double target = getProjectTarget(id);
             boolean completed = completedProjects.contains(id);
-            result.append(completed ? "[OK] " : (id.equals(activeProject) ? "*> " : "[  ] "))
+            result.append(completed ? T("[OK] ") : (id.equals(activeProject) ? "*> " : "[  ] "))
                     .append(getProjectName(id)).append(": ").append(money(saved))
-                    .append(" de ").append(money(target)).append('\n');
+                    .append(T(" de ")).append(money(target)).append('\n');
         }
         return result.toString();
     }
 
     public String work() {
         if (elapsedDays >= WORK_DAYS_PER_MONTH) {
-            return "O mês já foi completo. Feche o mês para começar outro.";
+            return T("O mês já foi completo. Feche o mês para começar outro.");
         }
         elapsedDays++;
         daysWorked++;
+        recordWorkMissions();
         int earnedXp = getWorkXp();
         streak++;
+        performance = clamp(performance + 2, 0, 100);
+        workload = clamp(workload + 2, 0, 100);
         changeLife(-8, 2);
+        changeWellbeing(-2, -1, -1);
         int oldLevel = getLevel();
         xp += earnedXp;
         String bonus = "";
         if (random.nextDouble() < 0.12) {
             cash += 150;
-            bonus = " Bônus de R$ 150!";
+            bonus = T(" Bônus de R$ 150!");
         }
         marketTick();
         maybeTriggerCltEvent();
-        lastEvent = currentEvent + bonus;
+        lastEvent = appendEventDetail(currentEvent, bonus);
         if (getLevel() > oldLevel) {
-            lastEvent += " Nível " + getLevel() + " alcançado! Salário agora é "
-                    + money(getSalary()) + ".";
+            lastEvent = appendEventDetail(lastEvent, T(" Nível ") + getLevel() + T(" alcançado! Salário agora é ")
+                    + money(getSalary()) + ".");
         }
-        addStory("Trabalhou e avançou na rotina. Energia: " + energy + "%.");
+        addStory(T("Trabalhou e avançou na rotina. Energia: ") + energy + "%.");
         checkProgress();
-        return "Dia concluído!" + bonus;
+        return appendEventDetail(T("Dia concluído!"), bonus);
     }
 
     public String workFromHome() {
         if (elapsedDays >= WORK_DAYS_PER_MONTH) {
-            return "O mês já foi completo. Feche o mês para começar outro.";
+            return T("O mês já foi completo. Feche o mês para começar outro.");
         }
         elapsedDays++;
         daysWorked++;
         homeOfficeDays++;
+        recordWorkMissions();
         int earnedXp = getWorkXp();
         streak++;
+        performance = clamp(performance + 1, 0, 100);
+        workload = clamp(workload + 1, 0, 100);
         changeLife(-5, 4);
+        changeWellbeing(-1, 0, 0);
         int oldLevel = getLevel();
         xp += earnedXp;
         marketTick();
         maybeTriggerCltEvent();
-        lastEvent = currentEvent + " Dia concluído em home office.";
+        lastEvent = appendEventDetail(currentEvent, T(" Dia concluído em home office."));
         if (getLevel() > oldLevel) {
-            lastEvent += " Nível " + getLevel() + " alcançado!";
+            lastEvent = appendEventDetail(lastEvent, T(" Nível ") + getLevel() + T(" alcançado!"));
         }
-        addStory("Trabalhou em home office e ganhou novas possibilidades.");
+        addStory(T("Trabalhou em home office e ganhou novas possibilidades."));
         checkProgress();
-        return "Dia de home office registrado!";
+        return T("Dia de home office registrado!");
     }
 
     public String takeVacation() {
         if (elapsedDays >= WORK_DAYS_PER_MONTH) {
-            return "O mês já foi completo. Feche o mês para começar outro.";
+            return T("O mês já foi completo. Feche o mês para começar outro.");
         }
         elapsedDays++;
         vacationDays++;
         streak = 0;
+        workload = clamp(workload - 20, 0, 100);
         changeLife(35, 15);
+        changeWellbeing(20, 8, 8);
         marketTick();
-        lastEvent = currentEvent + " Você tirou um dia de férias.";
-        addStory("Dia de férias para descansar e recarregar a energia.");
+        lastEvent = appendEventDetail(currentEvent, T(" Você tirou um dia de férias."));
+        addStory(T("Dia de férias para descansar e recarregar a energia."));
         checkProgress();
-        return "Dia de férias registrado.";
+        return T("Dia de férias registrado.");
     }
 
     public String addOvertime() {
         if (elapsedDays >= WORK_DAYS_PER_MONTH) {
-            return "Feche o mês antes de registrar novas horas extras.";
+            return T("O mês já foi completo. Feche o mês para começar outro.");
         }
         if (overtimeHours >= 20) {
-            return "Você já atingiu o limite de 20 horas extras no mês.";
+            return T("Você já atingiu o limite de 20 horas extras no mês.");
         }
+        elapsedDays++;
+        daysWorked++;
+        recordWorkMissions();
+        recordMission("weekly_overtime", 2);
         overtimeHours = Math.min(20, overtimeHours + 2);
+        streak++;
+        int earnedXp = Math.max(1, getWorkXp() / 2);
+        xp += earnedXp;
+        performance = clamp(performance - 2, 0, 100);
+        workload = clamp(workload + 8, 0, 100);
         changeLife(-5, -3);
-        lastEvent = "Foram registradas 2 horas extras. Elas serão pagas ao fechar o mês.";
-        addStory("Registraram horas extras e cansaram um pouco mais.");
-        return "Horas extras registradas: " + overtimeHours + "h no mês.";
+        changeWellbeing(-5, -3, -3);
+        marketTick();
+        maybeTriggerCltEvent();
+        lastEvent = T("Foi registrado um dia de trabalho com 2 horas extras.");
+        addStory(lastEvent);
+        checkProgress();
+        return T("Horas extras registradas: ") + overtimeHours + T("h no mês.");
     }
 
     public String requestPromotion() {
-        if (promotionLevel >= 3) {
-            return "Você já alcançou o cargo máximo no simulador.";
-        }
-        if (getLevel() < 3) {
-            return "Alcance o nível 3 para pedir a primeira promoção.";
+        if (promotionLevel >= MAX_PROMOTION_LEVEL) {
+            return T("Você já alcançou o cargo máximo no simulador.");
         }
         if (lastPromotionMonth == month) {
-            return "Você já pediu uma promoção neste mês.";
+            return T("Você já pediu uma promoção neste mês.");
+        }
+        if (getLevel() < getPromotionRequiredLevel()) {
+            return T("Nível insuficiente. ") + getPromotionRequirementText();
+        }
+        if (skillLevel < getPromotionRequiredSkill()) {
+            return T("Habilidade insuficiente. ") + getPromotionRequirementText();
+        }
+        if (performance < getPromotionRequiredPerformance()) {
+            return T("Desempenho insuficiente. ") + getPromotionRequirementText();
         }
         promotionLevel++;
         lastPromotionMonth = month;
+        performance = clamp(performance - 10, 0, 100);
+        workload = clamp(workload + 10, 0, 100);
         changeLife(0, 10);
-        lastEvent = "Promoção concedida! Novo salário: " + money(getSalary()) + " por mês.";
+        lastEvent = T("Promoção para ") + getCareerPositionName() + T("! Novo salário: ")
+                + money(getSalary()) + T(" por mês.");
         addStory(lastEvent);
         checkProgress();
         return lastEvent;
     }
 
     public String getAgenda() {
-        String[] days = {"Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"};
+        String[] days = {T("Segunda"), T("Terça"), T("Quarta"), T("Quinta"), T("Sexta"), T("Sábado"), T("Domingo")};
         String[] tasks = {
-                "Planejar gastos e metas", "Trabalhar e registrar resultados",
-                "Revisar a carteira", "Registrar horas extras", "Conferir contas",
-                "Descansar e revisar metas", "Preparar o próximo mês"
+                T("Planejar gastos e metas"), T("Trabalhar e registrar resultados"),
+                T("Revisar a carteira"), T("Registrar horas extras"), T("Conferir contas"),
+                T("Descansar e revisar metas"), T("Preparar o próximo mês")
         };
         StringBuilder result = new StringBuilder();
         int start = (month - 1) % 7;
@@ -722,15 +905,33 @@ public class GameState {
 
     private void refreshMissions() {
         int week = (month - 1) * 3 + elapsedDays / 7;
-        int dayKey = month * 100 + elapsedDays;
+        int dayKey = currentDayKey();
         if (dailyMissionDay != dayKey) {
             dailyMissionDay = dayKey;
             dailyClaimedMissions.clear();
+            dailyMissionProgress.clear();
         }
         if (weeklyMissionWeek != week) {
             weeklyMissionWeek = week;
             weeklyClaimedMissions.clear();
+            weeklyMissionProgress.clear();
         }
+    }
+
+    private void recordMission(String id, double amount) {
+        if (amount <= 0) {
+            return;
+        }
+        refreshMissions();
+        java.util.HashMap<String, Double> progress = isWeeklyMission(id)
+                ? weeklyMissionProgress : dailyMissionProgress;
+        double current = progress.containsKey(id) ? progress.get(id) : 0;
+        progress.put(id, current + amount);
+    }
+
+    private void recordWorkMissions() {
+        recordMission("daily_work", 1);
+        recordMission("weekly_work", 1);
     }
 
     private boolean isWeeklyMission(String id) {
@@ -739,30 +940,30 @@ public class GameState {
 
     public String getMissionTitle(String id) {
         if ("daily_work".equals(id)) {
-            return "Dia produtor";
+            return T("Dia produtor");
         }
         if ("daily_invest".equals(id)) {
-            return "Primeiro aporte";
+            return T("Primeiro aporte");
         }
         if ("daily_save".equals(id)) {
-            return "Guarda dinheiro";
+            return T("Guarda dinheiro");
         }
         if ("daily_diversify".equals(id)) {
-            return "Dois ativos";
+            return T("Dois ativos");
         }
         if ("weekly_work".equals(id)) {
-            return "Semana de trabalho";
+            return T("Semana de trabalho");
         }
         if ("weekly_invest".equals(id)) {
-            return "Carteira crescendo";
+            return T("Carteira crescendo");
         }
         if ("weekly_diversify".equals(id)) {
-            return "Diversificação";
+            return T("Diversificação");
         }
         if ("weekly_overtime".equals(id)) {
-            return "Horas extras";
+            return T("Horas extras");
         }
-        return "Missão";
+        return T("Missão");
     }
 
     private double getMissionTarget(String id) {
@@ -794,22 +995,11 @@ public class GameState {
     }
 
     private double getMissionProgress(String id) {
-        if (id.endsWith("work")) {
-            return daysWorked;
-        }
-        if (id.endsWith("invest")) {
-            return investedValue();
-        }
-        if (id.endsWith("save")) {
-            return cash;
-        }
-        if (id.endsWith("diversify")) {
-            return diversifiedCount();
-        }
-        if (id.endsWith("overtime")) {
-            return overtimeHours;
-        }
-        return 0;
+        refreshMissions();
+        java.util.HashMap<String, Double> progress = isWeeklyMission(id)
+                ? weeklyMissionProgress : dailyMissionProgress;
+        Double value = progress.get(id);
+        return value == null ? 0 : value;
     }
 
     private double getMissionReward(String id) {
@@ -828,13 +1018,13 @@ public class GameState {
     public String getMissionsText() {
         refreshMissions();
         StringBuilder result = new StringBuilder();
-        result.append("Missões do dia\n");
+        result.append(T("Missões do dia\n"));
         for (String id : MISSION_IDS) {
             if (!isWeeklyMission(id)) {
                 result.append(missionLine(id));
             }
         }
-        result.append("\nMissões da semana\n");
+        result.append(T("\nMissões da semana\n"));
         for (String id : MISSION_IDS) {
             if (isWeeklyMission(id)) {
                 result.append(missionLine(id));
@@ -850,20 +1040,20 @@ public class GameState {
         boolean currency = id.endsWith("invest") || id.endsWith("save");
         String currentText = currency ? money(progress) : String.format(Locale.getDefault(), "%.0f", progress);
         String targetText = currency ? money(target) : String.format(Locale.getDefault(), "%.0f", target);
-        return (claimed ? "[OK] " : "[  ] ") + getMissionTitle(id) + " — " + currentText
-                + " de " + targetText + "  •  Recompensa: " + money(getMissionReward(id)) + "\n";
+        return (claimed ? T("[OK] ") : "[  ] ") + getMissionTitle(id) + " — " + currentText
+                + T(" de ") + targetText + T("  •  Recompensa: ") + money(getMissionReward(id)) + "\n";
     }
 
     public String claimMission(String id) {
         refreshMissions();
         if (!java.util.Arrays.asList(MISSION_IDS).contains(id)) {
-            return "Missão não encontrada.";
+            return T("Missão não encontrada.");
         }
         if (isMissionClaimed(id)) {
-            return "Esta missão já foi resgatada.";
+            return T("Esta missão já foi resgatada.");
         }
         if (getMissionProgress(id) < getMissionTarget(id)) {
-            return "A meta desta missão ainda não foi atingida.";
+            return T("A meta desta missão ainda não foi atingida.");
         }
         double reward = getMissionReward(id);
         cash += reward;
@@ -872,7 +1062,7 @@ public class GameState {
         } else {
             dailyClaimedMissions.add(id);
         }
-        lastEvent = "Missão concluída: " + getMissionTitle(id) + "  •  Recompensa: "
+        lastEvent = T("Missão concluída: ") + getMissionTitle(id) + T("  •  Recompensa: ")
                 + money(reward) + ".";
         addStory(lastEvent);
         checkProgress();
@@ -887,118 +1077,203 @@ public class GameState {
         if (hasPendingCltEvent() || random.nextDouble() >= 0.08) {
             return;
         }
-        String[] ids = {"layoff", "health", "car", "equipment"};
+        String[] ids = {"layoff", "health", "car", "equipment", "family"};
         pendingCltEvent = ids[random.nextInt(ids.length)];
         currentEvent = getPendingCltEventTitle();
-        lastEvent = currentEvent + "\n" + getPendingCltEventDescription();
+        lastEvent = appendEventDetail(currentEvent, getPendingCltEventDescription());
     }
 
     public String getPendingCltEventTitle() {
         if ("layoff".equals(pendingCltEvent)) {
-            return "Imprevisto no emprego";
+            return T("Imprevisto no emprego");
         }
         if ("health".equals(pendingCltEvent)) {
-            return "Despesa de saúde";
+            return T("Despesa de saúde");
         }
         if ("car".equals(pendingCltEvent)) {
-            return "Carro precisando de conserto";
+            return T("Carro precisando de conserto");
         }
         if ("equipment".equals(pendingCltEvent)) {
-            return "Equipamento quebrou";
+            return T("Equipamento quebrou");
         }
-        return "Imprevisto de CLT";
+        if ("family".equals(pendingCltEvent)) {
+            return T("Conflito familiar");
+        }
+        if ("family_conflict".equals(pendingCltEvent)) {
+            return T("Conflito familiar adiado");
+        }
+        return T("Imprevisto de CLT");
     }
 
     public String getPendingCltEventDescription() {
         if ("layoff".equals(pendingCltEvent)) {
-            return "Sua empresa cortou vagas. Como você quer agir?";
+            return T("Sua empresa cortou vagas. Como você quer agir?");
         }
         if ("health".equals(pendingCltEvent)) {
-            return "Há uma despesa médica no seu orçamento. Como você vai pagar?";
+            return T("Há uma despesa médica no seu orçamento. Como você vai pagar?");
         }
         if ("car".equals(pendingCltEvent)) {
-            return "O carro precisa de um conserto. Qual será a sua escolha?";
+            return T("O carro precisa de um conserto. Qual será a sua escolha?");
         }
         if ("equipment".equals(pendingCltEvent)) {
-            return "Seu equipamento de trabalho quebrou. O que você fará?";
+            return T("Seu equipamento de trabalho quebrou. O que você fará?");
         }
-        return "Um imprevisto aconteceu na sua rotina.";
+        if ("family".equals(pendingCltEvent)) {
+            return T("Sua família precisa de você. Como você vai dividir sua atenção?");
+        }
+        if ("family_conflict".equals(pendingCltEvent)) {
+            return T("O conflito adiado voltou. Como você vai resolver?");
+        }
+        return T("Um imprevisto aconteceu na sua rotina.");
     }
 
     public String[] getPendingCltEventOptions() {
         if ("layoff".equals(pendingCltEvent)) {
-            return new String[]{"Procurar novo emprego (-R$ 200 e -5 XP)", "Usar a reserva (-R$ 600)"};
+            return new String[]{T("Procurar novo emprego (-R$ 200 e -5 XP)"), T("Usar a reserva (-R$ 600)")};
         }
         if ("health".equals(pendingCltEvent)) {
-            return new String[]{"Pagar do bolso (-R$ 300)", "Usar o seguro (-R$ 100)"};
+            return new String[]{T("Pagar do bolso (-R$ 300)"), T("Usar o seguro (-R$ 100)")};
         }
         if ("car".equals(pendingCltEvent)) {
-            return new String[]{"Consertar agora (-R$ 400)",
-                    "Atrasar o conserto (-R$ 100 agora + R$ 300 no próximo mês)"};
+            return new String[]{T("Consertar agora (-R$ 400)"),
+                    T("Atrasar o conserto (-R$ 100 agora + R$ 300 no próximo mês)")};
         }
         if ("equipment".equals(pendingCltEvent)) {
-            return new String[]{"Comprar um novo (-R$ 250 e +1 habilidade)", "Continuar com o antigo (-2 XP)"};
+            return new String[]{T("Comprar um novo (-R$ 250 e +1 habilidade)"), T("Continuar com o antigo (-2 XP)")};
         }
-        return new String[]{"Continuar"};
+        if ("family".equals(pendingCltEvent)) {
+            return new String[]{T("Priorizar a família (-R$ 150)"), T("Priorizar o trabalho (evento adiado)")};
+        }
+        if ("family_conflict".equals(pendingCltEvent)) {
+            return new String[]{T("Resolver o conflito (-R$ 200)"), T("Ignorar as consequências")};
+        }
+        return new String[]{T("Continuar")};
+    }
+
+    private double chargeExpense(double amount) {
+        double safeAmount = Math.max(0, amount);
+        cash = Math.max(0, cash);
+        double paid = Math.min(cash, safeAmount);
+        cash -= paid;
+        double remaining = safeAmount - paid;
+        if (remaining > 0) {
+            deferredExpenses += remaining;
+        }
+        return remaining;
+    }
+
+    private String withDeferredNotice(String result, double remaining) {
+        if (remaining <= 0) {
+            return result;
+        }
+        return result + T(" Saldo insuficiente: ") + money(remaining) + T(" adiados para o próximo mês.");
+    }
+
+    private void triggerDelayedEventIfNeeded() {
+        if (delayedEvent == null || delayedEvent.isEmpty() || delayedEventMonth > month
+                || hasPendingCltEvent()) {
+            return;
+        }
+        pendingCltEvent = delayedEvent;
+        delayedEvent = "";
+        delayedEventMonth = 0;
+        currentEvent = getPendingCltEventTitle();
+        addStory(T("Um acontecimento adiado voltou: ") + currentEvent);
     }
 
     public String resolveCltEvent(int option) {
         if (!hasPendingCltEvent()) {
-            return "Não há nenhum imprevisto pendente.";
+            return T("Não há nenhum imprevisto pendente.");
         }
         String[] options = getPendingCltEventOptions();
         if (option < 0 || option >= options.length) {
-            return "Opção inválida.";
+            return T("Opção inválida.");
         }
         String id = pendingCltEvent;
         pendingCltEvent = "";
         String result;
+        double remaining = 0;
         if ("layoff".equals(id)) {
             if (option == 0) {
-                cash -= 200;
+                remaining = chargeExpense(200);
                 xp = Math.max(0, xp - 5);
-                result = "Você iniciou a busca por um novo emprego.";
+                result = T("Você iniciou a busca por um novo emprego.");
             } else {
-                cash -= 600;
-                result = "Você usou parte da reserva para atravessar o período.";
+                remaining = chargeExpense(600);
+                result = T("Você usou parte da reserva para atravessar o período.");
             }
         } else if ("health".equals(id)) {
-            cash -= option == 0 ? 300 : 100;
-            result = option == 0 ? "Despesa médica paga do bolso." : "Seguro cobriu parte da despesa.";
+            remaining = chargeExpense(option == 0 ? 300 : 100);
+            result = option == 0 ? T("Despesa médica paga do bolso.") : T("Seguro cobriu parte da despesa.");
         } else if ("car".equals(id)) {
             if (option == 0) {
-                cash -= 400;
-                result = "Carro consertado agora.";
+                remaining = chargeExpense(400);
+                result = T("Carro consertado agora.");
             } else {
-                cash -= 100;
+                remaining = chargeExpense(100);
                 deferredExpenses += 300;
-                result = "Conserto adiado. Há R$ 300 adicionais no próximo mês.";
+                result = T("Conserto adiado. Há R$ 300 adicionais no próximo mês.");
             }
         } else if ("equipment".equals(id)) {
             if (option == 0) {
-                cash -= 250;
-                skillLevel++;
-                result = "Novo equipamento comprado. Habilidade nível " + skillLevel + ".";
+                remaining = chargeExpense(250);
+                if (remaining <= 0) {
+                    skillLevel++;
+                    result = T("Novo equipamento comprado. Habilidade nível ") + skillLevel + ".";
+                } else {
+                    result = T("A compra do equipamento foi adiada por falta de saldo.");
+                }
             } else {
                 xp = Math.max(0, xp - 2);
-                result = "Você continuou com o equipamento antigo e perdeu produtividade.";
+                result = T("Você continuou com o equipamento antigo e perdeu produtividade.");
+            }
+        } else if ("family".equals(id)) {
+            if (option == 0) {
+                remaining = chargeExpense(150);
+                changeWellbeing(0, 15, 10);
+                changeLife(0, 10);
+                result = T("Você priorizou a família e fortaleceu os vínculos.");
+            } else {
+                changeWellbeing(0, -15, -10);
+                changeLife(0, -10);
+                delayedEvent = "family_conflict";
+                delayedEventMonth = month + 1;
+                result = T("Você priorizou o trabalho. O conflito familiar será retomado no próximo mês.");
+            }
+        } else if ("family_conflict".equals(id)) {
+            if (option == 0) {
+                remaining = chargeExpense(200);
+                changeWellbeing(0, 20, 15);
+                changeLife(0, 15);
+                result = T("Você resolveu o conflito familiar e restaurou a tranquilidade.");
+            } else {
+                changeWellbeing(0, -10, -20);
+                changeLife(0, -20);
+                result = T("Você ignorou o conflito. Os vínculos sofreram.");
             }
         } else {
-            result = "Imprevisto resolvido.";
+            result = T("Imprevisto resolvido.");
         }
         if ("layoff".equals(id)) {
             streak = 0;
+            performance = clamp(performance - 15, 0, 100);
+            workload = clamp(workload + 10, 0, 100);
             changeLife(-10, -20);
+            changeWellbeing(-5, -10, -10);
         } else if ("health".equals(id)) {
             changeLife(-5, -10);
+            changeWellbeing(-15, 0, 0);
         } else if ("car".equals(id)) {
             changeLife(0, -5);
+            changeWellbeing(0, -2, -2);
         } else if ("equipment".equals(id)) {
-            changeLife(0, 5);
+            changeLife(0, option == 0 ? 5 : -5);
         }
+        result = withDeferredNotice(result, remaining);
         addStory(result);
         lastEvent = result;
         checkProgress();
+        triggerDelayedEventIfNeeded();
         return result;
     }
 
@@ -1014,12 +1289,12 @@ public class GameState {
             applyMarketEvent();
         } else {
             String[] headlines = {
-                    "O mercado abriu em alta. Bom momento para revisar a carteira.",
-                    "Investidores comemoram um dia de oscilações animadas.",
-                    "Notícias favoráveis movimentam os ativos hoje.",
-                    "O mercado recuou um pouco; calma é parte do jogo.",
-                    "Analistas discutem a direção da economia.",
-                    "Um novo dia de cotações começou!"
+                    T("O mercado abriu em alta. Bom momento para revisar a carteira."),
+                    T("Investidores comemoram um dia de oscilações animadas."),
+                    T("Notícias favoráveis movimentam os ativos hoje."),
+                    T("O mercado recuou um pouco; calma é parte do jogo."),
+                    T("Analistas discutem a direção da economia."),
+                    T("Um novo dia de cotações começou!")
             };
             currentEvent = headlines[random.nextInt(headlines.length)];
             lastEvent = currentEvent;
@@ -1036,15 +1311,15 @@ public class GameState {
     private void applyMarketEvent() {
         String[] ids = {"acoes", "acoes", "cdb", "fii", "ouro", "cripto", "tesouro", "mercado"};
         String[] titles = {
-                "Alta nas ações", "Crise nas ações", "Juros atrativos",
-                "Imóveis valorizados", "Ouro em alta", "Cripto em euforia",
-                "Tesouro em destaque", "Crise geral do mercado"
+                T("Alta nas ações"), T("Crise nas ações"), T("Juros atrativos"),
+                T("Imóveis valorizados"), T("Ouro em alta"), T("Cripto em euforia"),
+                T("Tesouro em destaque"), T("Crise geral do mercado")
         };
         String[] descriptions = {
-                "As ações subiram 25% neste evento.", "As ações caíram 22% neste evento.",
-                "O CDB subiu 12% com novos juros.", "Os FII subiram 18%.",
-                "O ouro subiu 20% entre os investidores.", "A cripto fictícia subiu 35%.",
-                "Os títulos do tesouro subiram 15%.", "Todos os ativos caíram 15%."
+                T("As ações subiram 25% neste evento."), T("As ações caíram 22% neste evento."),
+                T("O CDB subiu 12% com novos juros."), T("Os FII subiram 18%."),
+                T("O ouro subiu 20% entre os investidores."), T("A cripto fictícia subiu 35%."),
+                T("Os títulos do tesouro subiram 15%."), T("Todos os ativos caíram 15%.")
         };
         double[] multipliers = {1.25, 0.78, 1.12, 1.18, 1.20, 1.35, 1.15, 0.85};
         int index = random.nextInt(ids.length);
@@ -1069,39 +1344,45 @@ public class GameState {
     public String buyAsset(String id, int quantity) {
         Asset asset = findAsset(id);
         if (asset == null) {
-            return "Ativo não encontrado.";
+            return T("Ativo não encontrado.");
         }
         if (quantity <= 0) {
-            return "A quantidade deve ser maior que zero.";
+            return T("A quantidade deve ser maior que zero.");
         }
         double gross = asset.price * quantity;
         double fee = gross * BUY_FEE_RATE;
         double total = gross + fee;
         if (total > cash) {
-            return "Saldo insuficiente para esta compra, incluindo a taxa de " + money(fee) + ".";
+            return T("Saldo insuficiente para esta compra, incluindo a taxa de ") + money(fee) + ".";
         }
         double oldQuantity = asset.quantity;
         asset.avgCost = (asset.avgCost * oldQuantity + total) / (oldQuantity + quantity);
         asset.quantity += quantity;
+        recordMission("daily_invest", gross);
+        recordMission("weekly_invest", gross);
+        if (oldQuantity == 0) {
+            recordMission("daily_diversify", 1);
+            recordMission("weekly_diversify", 1);
+        }
         cash -= total;
         totalFeesPaid += fee;
-        lastEvent = "Compra concluída: " + quantity + " " + asset.name + " por "
-                + money(gross) + "  •  Taxa: " + money(fee) + ".";
+        lastEvent = T("Compra concluída: ") + quantity + " " + asset.name + T(" por ")
+                + money(gross) + T("  •  Taxa: ") + money(fee) + ".";
         addStory(lastEvent);
         checkProgress();
-        return "Compra realizada com sucesso! Taxa: " + money(fee) + ".";
+        return T("Compra realizada com sucesso! Taxa: ") + money(fee) + ".";
     }
 
     public String sellAsset(String id, int quantity) {
         Asset asset = findAsset(id);
         if (asset == null) {
-            return "Ativo não encontrado.";
+            return T("Ativo não encontrado.");
         }
         if (quantity <= 0) {
-            return "A quantidade deve ser maior que zero.";
+            return T("A quantidade deve ser maior que zero.");
         }
         if (asset.quantity < quantity) {
-            return "Você não possui essa quantidade.";
+            return T("Você não possui essa quantidade.");
         }
         double gross = asset.price * quantity;
         double fee = gross * SELL_FEE_RATE;
@@ -1117,39 +1398,54 @@ public class GameState {
         }
         cash += net;
         hasSold = true;
-        lastEvent = "Venda concluída: " + quantity + " " + asset.name + "  •  Líquido: "
-                + money(net) + "  •  Taxa: " + money(fee) + "  •  Imposto: " + money(tax) + ".";
+        lastEvent = T("Venda concluída: ") + quantity + " " + asset.name + T("  •  Líquido: ")
+                + money(net) + T("  •  Taxa: ") + money(fee) + T("  •  Imposto: ") + money(tax) + ".";
         addStory(lastEvent);
         checkProgress();
-        return "Venda realizada com sucesso! Líquido: " + money(net) + ".";
+        return T("Venda realizada com sucesso! Líquido: ") + money(net) + ".";
     }
 
     public String closeMonth() {
+        if (!canCloseMonth()) {
+            return T("Complete os 20 dias do mês antes de fechar as contas.");
+        }
         double salary = getMonthSalary();
         double expenses = getMonthlyExpenses();
         double income = getMonthlyIncome();
-        cash += salary - expenses + income;
+        int unpaidVacation = getUnpaidVacationDays();
         deferredExpenses = 0;
+        cash = Math.max(0, cash) + salary + income;
+        double remaining = chargeExpense(expenses);
         inflationIndex *= 1 + inflationRate;
         inflationRate = 0.005 + random.nextDouble() * 0.015;
         benchmarkRate = 0.004 + random.nextDouble() * 0.012;
         recordHistory();
 
-        String summary = "Mês " + month + " encerrado\n"
-                + "Salário e extras: +" + money(salary) + "\n"
-                + "Despesas: -" + money(expenses) + "\n"
-                + "Rendimentos: +" + money(income);
+        String summary = T("Mês ") + month + T(" encerrado\n")
+                + T("Salário e extras: +") + money(salary) + "\n"
+                + T("Despesas: -") + money(expenses) + "\n"
+                + T("Rendimentos: +") + money(income);
+        if (unpaidVacation > 0) {
+            summary += T("\nFérias não pagas: ") + unpaidVacation + T(" dia(s)");
+        }
+        if (remaining > 0) {
+            summary += T("\nDespesa adiada: ") + money(remaining);
+        }
         month++;
         elapsedDays = 0;
         daysWorked = 0;
         vacationDays = 0;
         homeOfficeDays = 0;
         overtimeHours = 0;
+        workload = clamp(workload - 15, 0, 100);
+        performance = clamp(performance + 1, 0, 100);
         marketTick();
         addHistoryEntry();
+        triggerDelayedEventIfNeeded();
         lastEvent = summary + "\n" + currentEvent;
         changeLife(25, 5);
-        addStory("Mês " + (month - 1) + " encerrado. Balanço financeiro e uma nova rotina começaram.");
+        changeWellbeing(10, 5, 5);
+        addStory(T("Mês ") + (month - 1) + T(" encerrado. Balanço financeiro e uma nova rotina começaram."));
         checkProgress();
         return summary;
     }
@@ -1221,7 +1517,7 @@ public class GameState {
         achievements.add(id);
         for (int i = 0; i < ACHIEVEMENT_IDS.length; i++) {
             if (ACHIEVEMENT_IDS[i].equals(id)) {
-                newUnlocks += "Conquista: " + ACHIEVEMENT_NAMES[i] + "\n";
+                newUnlocks += T("Conquista: ") + getAchievementName(i) + "\n";
                 return;
             }
         }
@@ -1243,21 +1539,21 @@ public class GameState {
 
     public String getGoalsText() {
         StringBuilder result = new StringBuilder();
-        result.append(goalLine("Reserva de emergência", cash, 3000,
+        result.append(goalLine(T("Reserva de emergência"), cash, 3000,
                 completedGoals.contains("emergency"), true));
-        result.append(goalLine("Primeiro investimento", investedValue() > 0 ? 1 : 0, 1,
+        result.append(goalLine(T("Primeiro investimento"), investedValue() > 0 ? 1 : 0, 1,
                 completedGoals.contains("first_investment"), false));
-        result.append(goalLine("Patrimônio de um milhão", netWorth(), 1000000,
+        result.append(goalLine(T("Patrimônio de um milhão"), netWorth(), 1000000,
                 completedGoals.contains("millionaire"), true));
-        result.append(goalLine("Entrada de imóvel", cash, 50000,
+        result.append(goalLine(T("Entrada de imóvel"), cash, 50000,
                 completedGoals.contains("home"), true));
-        result.append(goalLine("Aposentadoria", netWorth(), 500000,
+        result.append(goalLine(T("Aposentadoria"), netWorth(), 500000,
                 completedGoals.contains("retirement"), true));
-        result.append(goalLine("Carteira com 3 ativos", diversifiedCount(), 3,
+        result.append(goalLine(T("Carteira com 3 ativos"), diversifiedCount(), 3,
                 completedGoals.contains("diversified"), false));
-        result.append(goalLine("Alcançar o nível 5", getLevel(), 5,
+        result.append(goalLine(T("Alcançar o nível 5"), getLevel(), 5,
                 completedGoals.contains("level5"), false));
-        result.append(goalLine("Jogar por 6 meses", month - 1, 6,
+        result.append(goalLine(T("Jogar por 6 meses"), month - 1, 6,
                 completedGoals.contains("six_months"), false));
         return result.toString();
     }
@@ -1269,30 +1565,30 @@ public class GameState {
                 : String.format(Locale.getDefault(), "%.0f", current);
         String targetText = currency ? money(target)
                 : String.format(Locale.getDefault(), "%.0f", target);
-        return (completed ? "[OK] " : "[  ] ") + name + " — " + currentText
-                + " de " + targetText + " ("
+        return (completed ? T("[OK] ") : "[  ] ") + name + " — " + currentText
+                + T(" de ") + targetText + " ("
                 + String.format(Locale.getDefault(), "%.0f", progress) + "%)\n";
     }
 
     public String getAchievementsText() {
         StringBuilder result = new StringBuilder();
         for (int i = 0; i < ACHIEVEMENT_IDS.length; i++) {
-            result.append(hasAchievement(ACHIEVEMENT_IDS[i]) ? "[OK] " : "[  ] ")
-                    .append(ACHIEVEMENT_NAMES[i]).append('\n');
+            result.append(hasAchievement(ACHIEVEMENT_IDS[i]) ? T("[OK] ") : "[  ] ")
+                    .append(getAchievementName(i)).append('\n');
         }
         return result.toString();
     }
 
     public String getHistoryText() {
         if (history.isEmpty()) {
-            return "Nenhum histórico salvo ainda.";
+            return T("Nenhum histórico salvo ainda.");
         }
         StringBuilder result = new StringBuilder();
         int start = Math.max(0, history.size() - 12);
         for (int i = start; i < history.size(); i++) {
             HistoryEntry entry = history.get(i);
-            result.append("Mês ").append(entry.month).append(": patrimônio ")
-                    .append(money(entry.netWorth)).append(" • dinheiro ")
+            result.append(T("Mês ")).append(entry.month).append(T(": patrimônio "))
+                    .append(money(entry.netWorth)).append(T(" • dinheiro "))
                     .append(money(entry.cash)).append('\n');
         }
         return result.toString();
@@ -1325,15 +1621,56 @@ public class GameState {
     public String getPortfolioRisk() {
         double total = investedValue();
         if (total <= 0) {
-            return "Sem posições — perfil " + getInvestorProfileName();
+            return T("Sem posições — perfil ") + getInvestorProfileName();
         }
         double weightedVolatility = 0;
         for (Asset asset : assets) {
             weightedVolatility += asset.quantity * asset.price * asset.volatility;
         }
         double risk = weightedVolatility / total;
-        String level = risk < 0.05 ? "Baixo" : (risk < 0.12 ? "Médio" : "Alto");
-        return level + "  •  perfil " + getInvestorProfileName();
+        String level = risk < 0.05 ? T("Baixo") : (risk < 0.12 ? T("Médio") : T("Alto"));
+        return level + T("  •  perfil ") + getInvestorProfileName();
+    }
+
+    private double correlation(ArrayList<Float> first, ArrayList<Float> second) {
+        int count = Math.min(first.size(), second.size());
+        if (count < 3) {
+            return 0;
+        }
+        int firstStart = first.size() - count;
+        int secondStart = second.size() - count;
+        double firstMean = 0;
+        double secondMean = 0;
+        for (int i = 0; i < count; i++) {
+            firstMean += first.get(firstStart + i);
+            secondMean += second.get(secondStart + i);
+        }
+        firstMean /= count;
+        secondMean /= count;
+        double covariance = 0;
+        double firstVariance = 0;
+        double secondVariance = 0;
+        for (int i = 0; i < count; i++) {
+            double a = first.get(firstStart + i) - firstMean;
+            double b = second.get(secondStart + i) - secondMean;
+            covariance += a * b;
+            firstVariance += a * a;
+            secondVariance += b * b;
+        }
+        double denominator = Math.sqrt(firstVariance * secondVariance);
+        return denominator == 0 ? 0 : covariance / denominator;
+    }
+
+    public double getAverageCorrelation() {
+        double total = 0;
+        int pairs = 0;
+        for (int i = 0; i < assets.size(); i++) {
+            for (int j = i + 1; j < assets.size(); j++) {
+                total += correlation(assets.get(i).history, assets.get(j).history);
+                pairs++;
+            }
+        }
+        return pairs == 0 ? 0 : total / pairs;
     }
 
     public String getPortfolioReport() {
@@ -1359,16 +1696,20 @@ public class GameState {
             }
         }
         if (best.equals("—")) {
-            best = "Nenhum ativo na carteira";
-            worst = "Nenhum ativo na carteira";
+            best = T("Nenhum ativo na carteira");
+            worst = T("Nenhum ativo na carteira");
         }
-        return "Patrimônio: " + money(netWorth()) + "  •  valor real: " + money(getRealNetWorth()) + "\n"
-                + "Investido: " + money(investedValue()) + "  •  retorno: "
+        return T("Patrimônio: ") + money(netWorth()) + T("  •  valor real: ") + money(getRealNetWorth()) + "\n"
+                + T("Investido: ") + money(investedValue()) + T("  •  retorno: ")
                 + String.format(Locale.getDefault(), "%.1f", getReturnPercent()) + "%\n"
-                + "Melhor ativo: " + best + "\nPior ativo: " + worst + "\n"
-                + "Risco: " + getPortfolioRisk() + "\n"
-                + "Taxas pagas: " + money(totalFeesPaid) + "  •  Impostos: " + money(totalTaxesPaid)
-                + "\nResultado realizado: " + money(realizedGain) + "\n"
+                + T("Melhor ativo: ") + best + T("\nPior ativo: ") + worst + "\n"
+                + T("Risco: ") + getPortfolioRisk() + "\n"
+                + T("Taxas pagas: ") + money(totalFeesPaid) + T("  •  Impostos: ") + money(totalTaxesPaid)
+                + T("\nResultado realizado: ") + money(realizedGain) + "\n"
+                + T("Rendimentos mensais: ") + money(getMonthlyIncome())
+                + T("  •  Dividendos de FII: ") + money(getMonthlyDividends()) + "\n"
+                + T("Correlação média da carteira: ")
+                + String.format(Locale.getDefault(), "%.2f", getAverageCorrelation()) + "\n"
                 + getEconomyText();
     }
 
@@ -1376,12 +1717,12 @@ public class GameState {
 
     private String getChallengeTitle(String id) {
         if ("double_6".equals(id)) {
-            return "Dobrar o patrimônio em 6 meses";
+            return T("Dobrar o patrimônio em 6 meses");
         }
         if ("million_12".equals(id)) {
-            return "Um milhão em 12 meses";
+            return T("Um milhão em 12 meses");
         }
-        return "Carteira diversificada em 6 meses";
+        return T("Carteira diversificada em 6 meses");
     }
 
     private double getChallengeTarget(String id) {
@@ -1408,15 +1749,21 @@ public class GameState {
 
     private void checkChallenges() {
         for (String id : CHALLENGE_IDS) {
-            if (completedChallenges.contains(id) || failedChallenges.contains(id)) {
+            if (failedChallenges.contains(id)) {
                 continue;
             }
             if (isChallengeDone(id)) {
-                completedChallenges.add(id);
-                double reward = "double_6".equals(id) ? 500 : ("million_12".equals(id) ? 1000 : 300);
-                cash += reward;
-                lastEvent = "Desafio concluído: " + getChallengeTitle(id) + "  •  Recompensa: "
-                        + money(reward) + ".";
+                boolean alreadyCompleted = completedChallenges.contains(id);
+                if (!alreadyCompleted) {
+                    completedChallenges.add(id);
+                }
+                if (!rewardedChallenges.contains(id)) {
+                    rewardedChallenges.add(id);
+                    double reward = "double_6".equals(id) ? 500 : ("million_12".equals(id) ? 1000 : 300);
+                    cash += reward;
+                    lastEvent = T("Desafio concluído: ") + getChallengeTitle(id) + T("  •  Recompensa: ")
+                            + money(reward) + ".";
+                }
             } else if (month > getChallengeDeadline(id)) {
                 failedChallenges.add(id);
             }
@@ -1427,8 +1774,9 @@ public class GameState {
         StringBuilder result = new StringBuilder();
         for (String id : CHALLENGE_IDS) {
             boolean completed = completedChallenges.contains(id);
+            boolean rewarded = rewardedChallenges.contains(id);
             boolean failed = failedChallenges.contains(id) || month > getChallengeDeadline(id);
-            String status = completed ? "Concluído" : (failed ? "Falhou" : "Em andamento");
+            String status = rewarded ? T("Recompensado") : (completed ? T("Concluído") : (failed ? T("Falhou") : T("Em andamento")));
             double target = getChallengeTarget(id);
             double progress = getChallengeProgress(id);
             boolean currency = !"diversified_6".equals(id);
@@ -1436,9 +1784,9 @@ public class GameState {
                     : String.format(Locale.getDefault(), "%.0f", progress);
             String targetText = currency ? money(target)
                     : String.format(Locale.getDefault(), "%.0f", target);
-            result.append(completed ? "[OK] " : "[  ] ").append(getChallengeTitle(id))
-                    .append(" — ").append(currentText).append(" de ").append(targetText)
-                    .append("  •  prazo: mês ").append(getChallengeDeadline(id))
+            result.append((completed || rewarded) ? T("[OK] ") : "[  ] ").append(getChallengeTitle(id))
+                    .append(" — ").append(currentText).append(T(" de ")).append(targetText)
+                    .append(T("  •  prazo: mês ")).append(getChallengeDeadline(id))
                     .append("  •  ").append(status).append('\n');
         }
         return result.toString();
@@ -1449,7 +1797,7 @@ public class GameState {
         failedChallenges.clear();
         challengeStartMonth = month;
         challengeBaseline = netWorth();
-        lastEvent = "Desafios reiniciados a partir do mês " + month + ".";
+        lastEvent = T("Desafios reiniciados a partir do mês ") + month + ".";
         return lastEvent;
     }
 
@@ -1506,6 +1854,22 @@ public class GameState {
         properties.setProperty("mood", String.valueOf(mood));
         properties.setProperty("streak", String.valueOf(streak));
         properties.setProperty("equipmentLevel", String.valueOf(equipmentLevel));
+        properties.setProperty("performance", String.valueOf(performance));
+        properties.setProperty("workload", String.valueOf(workload));
+        properties.setProperty("health", String.valueOf(health));
+        properties.setProperty("familyScore", String.valueOf(familyScore));
+        properties.setProperty("relationshipScore", String.valueOf(relationshipScore));
+        properties.setProperty("lastLeisureDay", String.valueOf(lastLeisureDay));
+        properties.setProperty("lastFamilyDay", String.valueOf(lastFamilyDay));
+        properties.setProperty("delayedEvent", delayedEvent == null ? "" : delayedEvent);
+        properties.setProperty("delayedEventMonth", String.valueOf(delayedEventMonth));
+        properties.setProperty("rewardedChallenges", join(rewardedChallenges));
+        for (String id : MISSION_IDS) {
+            properties.setProperty("dailyProgress." + id, String.valueOf(
+                    dailyMissionProgress.containsKey(id) ? dailyMissionProgress.get(id) : 0));
+            properties.setProperty("weeklyProgress." + id, String.valueOf(
+                    weeklyMissionProgress.containsKey(id) ? weeklyMissionProgress.get(id) : 0));
+        }
         properties.setProperty("story.count", String.valueOf(storyLog.size()));
         for (int i = 0; i < storyLog.size(); i++) {
             properties.setProperty("story." + i, storyLog.get(i));
@@ -1538,10 +1902,10 @@ public class GameState {
 
         try {
             StringWriter writer = new StringWriter();
-            properties.store(writer, "Rico CLT - backup");
+            properties.store(writer, T("Rico CLT - backup"));
             return writer.toString();
         } catch (IOException exception) {
-            throw new IllegalStateException("Não foi possível criar o backup.", exception);
+            throw new IllegalStateException(T("Não foi possível criar o backup."), exception);
         }
     }
 
@@ -1556,9 +1920,10 @@ public class GameState {
             throw new IllegalArgumentException("Não foi possível ler o backup.", exception);
         }
         String format = properties.getProperty("format", "");
-        // O formato 4 adiciona personagem, humor, sequência, equipamentos e diário.
-        if (!"2".equals(format) && !"3".equals(format) && !FORMAT_VERSION.equals(format)) {
-            throw new IllegalArgumentException("Este backup não é compatível com as versões 2, 3 ou 4.");
+        // Formatos 2 a 5 são aceitos; campos novos usam valores seguros quando ausentes.
+        if (!"2".equals(format) && !"3".equals(format) && !"4".equals(format)
+                && !FORMAT_VERSION.equals(format)) {
+            throw new IllegalArgumentException("Este backup não é compatível com as versões 2, 3, 4 ou 5.");
         }
 
         GameState state = new GameState();
@@ -1573,7 +1938,7 @@ public class GameState {
         state.homeOfficeDays = Math.max(0, intValue(properties, "homeOfficeDays", 0));
         state.overtimeHours = clamp(intValue(properties, "overtimeHours", 0), 0, 20);
         state.xp = Math.max(0, intValue(properties, "xp", 0));
-        state.promotionLevel = clamp(intValue(properties, "promotionLevel", 0), 0, 3);
+        state.promotionLevel = clamp(intValue(properties, "promotionLevel", 0), 0, MAX_PROMOTION_LEVEL);
         state.lastPromotionMonth = intValue(properties, "lastPromotionMonth", 0);
         state.difficulty = clamp(intValue(properties, "difficulty", DIFFICULTY_NORMAL), 0, 2);
         state.cash = doubleValue(properties, "cash", 1500);
@@ -1596,6 +1961,12 @@ public class GameState {
         state.coursesCompleted = Math.max(0, intValue(properties, "coursesCompleted", 0));
         state.pendingCltEvent = properties.getProperty("pendingCltEvent", "");
         state.deferredExpenses = Math.max(0, doubleValue(properties, "deferredExpenses", 0));
+        if (state.cash < 0 || Double.isNaN(state.cash) || Double.isInfinite(state.cash)) {
+            if (!Double.isNaN(state.cash) && !Double.isInfinite(state.cash)) {
+                state.deferredExpenses += -state.cash;
+            }
+            state.cash = 0;
+        }
         state.activeProject = properties.getProperty("project.active", "car");
         if (!java.util.Arrays.asList(PROJECT_IDS).contains(state.activeProject)) {
             state.activeProject = "car";
@@ -1609,10 +1980,22 @@ public class GameState {
         state.weeklyMissionWeek = intValue(properties, "weeklyMissionWeek", -1);
         state.dailyClaimedMissions.addAll(split(properties.getProperty("dailyClaimedMissions", "")));
         state.weeklyClaimedMissions.addAll(split(properties.getProperty("weeklyClaimedMissions", "")));
+        for (String id : MISSION_IDS) {
+            String dailyKey = "dailyProgress." + id;
+            String weeklyKey = "weeklyProgress." + id;
+            if (properties.getProperty(dailyKey) != null) {
+                state.dailyMissionProgress.put(id, Math.max(0, doubleValue(properties, dailyKey, 0)));
+            }
+            if (properties.getProperty(weeklyKey) != null) {
+                state.weeklyMissionProgress.put(id, Math.max(0, doubleValue(properties, weeklyKey, 0)));
+            }
+        }
         state.challengeStartMonth = Math.max(1, intValue(properties, "challengeStartMonth", 1));
         state.challengeBaseline = Math.max(1, doubleValue(properties, "challengeBaseline", 1500));
         state.completedChallenges.addAll(split(properties.getProperty("completedChallenges", "")));
         state.failedChallenges.addAll(split(properties.getProperty("failedChallenges", "")));
+        state.rewardedChallenges.addAll(split(properties.getProperty("rewardedChallenges",
+                properties.getProperty("completedChallenges", ""))));
         state.darkMode = booleanValue(properties, "darkMode", true);
         state.soundEnabled = booleanValue(properties, "soundEnabled", false);
         state.vibrationEnabled = booleanValue(properties, "vibrationEnabled", false);
@@ -1625,6 +2008,15 @@ public class GameState {
         state.mood = clamp(intValue(properties, "mood", 70), 0, 100);
         state.streak = Math.max(0, intValue(properties, "streak", 0));
         state.equipmentLevel = clamp(intValue(properties, "equipmentLevel", 0), 0, 3);
+        state.performance = clamp(intValue(properties, "performance", 50), 0, 100);
+        state.workload = clamp(intValue(properties, "workload", 20), 0, 100);
+        state.health = clamp(intValue(properties, "health", 100), 0, 100);
+        state.familyScore = clamp(intValue(properties, "familyScore", 50), 0, 100);
+        state.relationshipScore = clamp(intValue(properties, "relationshipScore", 50), 0, 100);
+        state.lastLeisureDay = intValue(properties, "lastLeisureDay", -1);
+        state.lastFamilyDay = intValue(properties, "lastFamilyDay", -1);
+        state.delayedEvent = properties.getProperty("delayedEvent", "");
+        state.delayedEventMonth = Math.max(0, intValue(properties, "delayedEventMonth", 0));
         state.storyLog.clear();
         int storyCount = clamp(intValue(properties, "story.count", 0), 0, 40);
         for (int i = 0; i < storyCount; i++) {
@@ -1638,13 +2030,14 @@ public class GameState {
 
         String ids = properties.getProperty("asset.ids", "");
         for (String id : split(ids)) {
-            Asset asset = newAsset(id);
+            Asset asset = state.newAsset(id);
             if (asset == null) {
                 continue;
             }
             asset.price = doubleValue(properties, "asset." + id + ".price", asset.basePrice);
             asset.quantity = Math.max(0, intValue(properties, "asset." + id + ".quantity", 0));
             asset.avgCost = doubleValue(properties, "asset." + id + ".avgCost", 0);
+            asset.history.clear();
             String savedHistory = properties.getProperty("asset." + id + ".history", "");
             for (String value : split(savedHistory)) {
                 try {
@@ -1695,7 +2088,8 @@ public class GameState {
 
     private static double doubleValue(Properties properties, String key, double fallback) {
         try {
-            return Double.parseDouble(properties.getProperty(key, String.valueOf(fallback)));
+            double value = Double.parseDouble(properties.getProperty(key, String.valueOf(fallback)));
+            return Double.isNaN(value) || Double.isInfinite(value) ? fallback : value;
         } catch (NumberFormatException exception) {
             return fallback;
         }
@@ -1748,4 +2142,8 @@ public class GameState {
     private static String money(double value) {
         return String.format(Locale.getDefault(), "R$ %.2f", value);
     }
+    private String T(String value) {
+        return GameText.t(language, value);
+    }
+
 }

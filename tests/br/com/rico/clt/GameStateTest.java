@@ -12,6 +12,9 @@ public final class GameStateTest {
         testCltEvents();
         testCustomizationAndChallenges();
         testCharacterAndLife();
+        testVersion5Rules();
+        testVersion5Progression();
+        testInternationalization();
         System.out.println("ALL GAME STATE TESTS PASSED");
     }
 
@@ -47,6 +50,8 @@ public final class GameStateTest {
         state.addOvertime();
         check(state.overtimeHours == 2, "Horas extras não foram registradas");
         state.xp = 40;
+        state.skillLevel = 1;
+        state.performance = 60;
         String promotion = state.requestPromotion();
         check(state.promotionLevel == 1, "Promoção não foi concedida: " + promotion);
         check(state.getSalary() > GameState.BASE_SALARY, "Promoção não aumentou o salário");
@@ -71,6 +76,7 @@ public final class GameStateTest {
         state.notificationsEnabled = true;
         state.tutorialSeen = true;
         state.markBackupCreated();
+        completeMonth(state);
         state.closeMonth();
         String backup = state.toBackup();
         GameState loaded = GameState.fromBackup(backup);
@@ -85,7 +91,7 @@ public final class GameStateTest {
         check(loaded.completedGoals.size() == state.completedGoals.size(),
                 "Backup não restaurou as metas concluídas");
         check(loaded.hasAchievement("backup"), "Backup não restaurou conquistas");
-        String legacyBackup = state.toBackup().replace("format=4", "format=2");
+        String legacyBackup = state.toBackup().replace("format=5", "format=2");
         GameState legacyLoaded = GameState.fromBackup(legacyBackup);
         check(legacyLoaded.month == state.month, "Backup da versão 2 não foi importado");
         boolean rejected = false;
@@ -142,6 +148,7 @@ public final class GameStateTest {
         check(state.totalTaxesPaid > 0, "Imposto sobre ganho não foi registrado");
         check(state.getPortfolioReport().contains("Taxas"), "Relatório não mostra taxas");
         double inflationBefore = state.inflationIndex;
+        completeMonth(state);
         state.closeMonth();
         check(state.inflationIndex > inflationBefore, "Inflação não avançou no fechamento do mês");
         int profile = state.investorProfile;
@@ -213,6 +220,7 @@ public final class GameStateTest {
         closeTo(life.cash, 900, "Lazer não cobrou o custo");
         check(life.energy == 40 && life.mood == 45 && life.elapsedDays == daysBefore,
                 "Lazer não recuperou o personagem sem consumir um dia");
+        life.lastLeisureDay = -1;
         life.cash = 0;
         String noMoney = life.takeLeisure();
         check(noMoney.contains("Saldo") && life.energy == 40,
@@ -244,7 +252,7 @@ public final class GameStateTest {
         equipment.mood = 77;
         equipment.streak = 8;
         String backup = equipment.toBackup();
-        check(backup.contains("format=4"), "Backup não usa o formato 4");
+        check(backup.contains("format=5"), "Backup não usa o formato 5");
         GameState loaded = GameState.fromBackup(backup);
         check("Alex".equals(loaded.playerName) && loaded.energy == 66 && loaded.mood == 77,
                 "Backup não restaurou personagem");
@@ -252,8 +260,135 @@ public final class GameStateTest {
                 "Backup não restaurou sequência ou equipamentos");
         check(loaded.getStoryLogText().equals(equipment.getStoryLogText()),
                 "Backup não restaurou o diário");
-        GameState version3 = GameState.fromBackup(backup.replace("format=4", "format=3"));
+        GameState version3 = GameState.fromBackup(backup.replace("format=5", "format=3"));
         check(version3.month == equipment.month, "Backup da versão 3 não foi importado");
+    }
+
+    private static void testVersion5Rules() {
+        GameState vacation = new GameState();
+        vacation.challengeBaseline = 1000000;
+        for (int i = 0; i < 20; i++) {
+            vacation.takeVacation();
+        }
+        check(vacation.getPaidDays() == 5 && vacation.getUnpaidVacationDays() == 15,
+                "Férias pagas não foram limitadas");
+        GameState earlyState = new GameState();
+        double beforeEarlyClose = earlyState.cash;
+        String early = earlyState.closeMonth();
+        check(early.contains("Complete") && earlyState.month == 1 && earlyState.cash == beforeEarlyClose,
+                "Mês incompleto não deveria ser fechado");
+        double vacationCashBeforeClose = vacation.cash;
+        vacation.closeMonth();
+        check(vacation.month == 2 && vacation.cash < vacationCashBeforeClose,
+                "Férias demais não devem reduzir o resultado do mês");
+
+        GameState mission = new GameState();
+        mission.challengeBaseline = 1000000;
+        mission.work();
+        mission.claimMission("daily_work");
+        double missionCash = mission.cash;
+        mission.takeVacation();
+        String repeated = mission.claimMission("daily_work");
+        check(repeated.contains("meta") && mission.cash == missionCash,
+                "Missão foi resgatada sem novo progresso");
+
+        GameState challenge = new GameState();
+        challenge.cash = 2000000;
+        challenge.buyAsset("cdb", 1);
+        check(challenge.rewardedChallenges.contains("million_12"),
+                "Recompensa do desafio não foi registrada");
+        challenge.restartChallenges();
+        double challengeCash = challenge.cash;
+        int rewardedBefore = challenge.rewardedChallenges.size();
+        challenge.buyAsset("cdb", 1);
+        check(challenge.cash < challengeCash && challenge.rewardedChallenges.size() == rewardedBefore,
+                "Desafio paga recompensa repetida após reinício");
+
+        GameState event = new GameState();
+        event.cash = 0;
+        event.pendingCltEvent = "health";
+        event.resolveCltEvent(0);
+        check(event.cash == 0 && event.deferredExpenses == 300,
+                "Imprevisto gerou saldo negativo ou não adiou a despesa");
+
+        GameState overtime = new GameState();
+        for (int i = 0; i < 10; i++) {
+            overtime.addOvertime();
+        }
+        check(overtime.elapsedDays == 10 && overtime.daysWorked == 10 && overtime.overtimeHours == 20,
+                "Horas extras não consumiram dias de trabalho");
+    }
+
+    private static void testVersion5Progression() {
+        GameState career = new GameState();
+        career.xp = 40;
+        career.skillLevel = 1;
+        career.performance = 60;
+        career.requestPromotion();
+        check(career.promotionLevel == 1 && "Assistente".equals(career.getCareerPositionName()),
+                "Carreira não avançou com os requisitos");
+        career.pendingCltEvent = "family";
+        int familyBefore = career.familyScore;
+        career.resolveCltEvent(1);
+        check(career.familyScore < familyBefore && "family_conflict".equals(career.delayedEvent),
+                "Evento familiar não criou consequência adiada");
+        career.month = 2;
+        career.elapsedDays = 20;
+        career.cash = 1000;
+        career.closeMonth();
+        check("family_conflict".equals(career.pendingCltEvent),
+                "Evento adiado não foi disparado no mês seguinte");
+        career.resolveCltEvent(0);
+        check(career.familyScore > 0 && !career.hasPendingCltEvent(),
+                "Resolução do evento familiar não foi aplicada");
+
+        GameState market = new GameState();
+        market.buyAsset("fii", 1);
+        check(market.getAssetReport(market.findAsset("fii")).contains("FII"),
+                "Relatório individual do ativo não foi gerado");
+        check(market.getMonthlyDividends() > 0 && !Double.isNaN(market.getAverageCorrelation()),
+                "Dividendos ou Correlação não foram calculados");
+
+        GameState original = new GameState();
+        original.performance = 77;
+        original.workload = 66;
+        original.health = 55;
+        original.familyScore = 44;
+        original.relationshipScore = 33;
+        original.delayedEvent = "family_conflict";
+        original.delayedEventMonth = 3;
+        original.rewardedChallenges.add("million_12");
+        original.dailyMissionProgress.put("daily_work", 1.0);
+        GameState loaded = GameState.fromBackup(original.toBackup());
+        check(loaded.performance == 77 && loaded.workload == 66 && loaded.health == 55
+                && loaded.familyScore == 44 && loaded.relationshipScore == 33,
+                "Backup não restaurou carreira e bem-estar");
+        check("family_conflict".equals(loaded.delayedEvent) && loaded.delayedEventMonth == 3
+                && loaded.rewardedChallenges.contains("million_12")
+                && loaded.dailyMissionProgress.get("daily_work") == 1.0,
+                "Backup não restaurou eventos, recompensas ou missões");
+    }
+
+    private static void testInternationalization() {
+        check("Seu primeiro mês começa agora. Bom trabalho!".equals(new GameState().lastEvent),
+                "A partida nova não deve iniciar com texto traduzido prematuramente");
+        check("\nPrice: ".equals(GameText.t("en", "\nPreço: ")),
+                "A tradução deve preservar quebras de linha e espaços");
+        check("Precio:".equals(GameText.t("es", "Preço:")),
+                "A tradução em espanhol não foi aplicada");
+        check("R$ %.2f".equals(GameText.t("en", "R$ %.2f")),
+                "O formato monetário não deve ser alterado");
+        GameState state = new GameState();
+        state.language = "en";
+        check(state.getAssetReport(state.findAsset("acoes")).contains("Price:"),
+                "O relatório do ativo não respeitou o idioma");
+        check(state.getCareerPositionName().length() > 0, "Cargo não foi gerado");
+    }
+
+    private static void completeMonth(GameState state) {
+        while (state.elapsedDays < GameState.WORK_DAYS_PER_MONTH) {
+            state.work();
+        }
     }
 
     private static void closeTo(double actual, double expected, String message) {

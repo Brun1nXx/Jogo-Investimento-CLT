@@ -86,8 +86,13 @@ public class MarketChartView extends View {
             canvas.drawLine(left, y, right, y, gridPaint);
         }
 
-        if (values.length < 2) {
-            canvas.drawText("Aguardando cotações...", width / 2f, height / 2f, textPaint);
+        if (values.length == 0) {
+            canvas.drawText(getResources().getString(R.string.chart_waiting),
+                    width / 2f, height / 2f, textPaint);
+            return;
+        }
+        if (values.length == 1) {
+            canvas.drawCircle(width / 2f, height / 2f, 5 * density, pointPaint);
             return;
         }
 

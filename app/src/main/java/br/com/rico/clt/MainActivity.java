@@ -7,7 +7,6 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.media.AudioManager;
@@ -21,11 +20,13 @@ import android.text.InputType;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.TabHost;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -34,17 +35,18 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Locale;
 
+import br.com.rico.clt.ui.GameRepository;
+import br.com.rico.clt.ui.GameTabs;
+
 /** Tela principal e integração entre as regras do jogo e o Android. */
 public class MainActivity extends Activity {
-    private static final String PREFS_NAME = "rico_clt_state";
-    private static final String BACKUP_KEY = "game_backup";
     private static final int REQUEST_EXPORT = 41;
     private static final int REQUEST_IMPORT = 42;
     private static final int REQUEST_NOTIFICATION_PERMISSION = 43;
 
-    private SharedPreferences prefs;
+    private GameRepository repository;
     private GameState game;
-    private TabHost tabHost;
+    private GameTabs tabs;
     private String loadError;
     private boolean eventDialogShowing;
     private ToneGenerator toneGenerator;
@@ -61,15 +63,19 @@ public class MainActivity extends Activity {
     private Button workButton;
     private LinearLayout assetsContainer;
     private MarketChartView chart;
+    private Spinner assetSelector;
+    private TextView selectedAssetText;
+    private int selectedAssetIndex = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        game = loadGame();
+        repository = new GameRepository(this);
+        game = repository.load();
+        loadError = repository.getLoadError();
         applyConfiguration();
         setContentView(R.layout.activity_main);
-        setupTabs();
+        tabs = new GameTabs(this);
         bindViews();
         applyTextScale(findViewById(android.R.id.content));
         render();
@@ -83,78 +89,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void setupTabs() {
-        tabHost = findViewById(R.id.tabHost);
-        tabHost.setup();
-        tabHost.addTab(tabHost.newTabSpec("home")
-                .setIndicator(getString(R.string.tab_home)).setContent(R.id.tab_home));
-        tabHost.addTab(tabHost.newTabSpec("routine")
-                .setIndicator(getString(R.string.tab_routine)).setContent(R.id.tab_routine));
-        tabHost.addTab(tabHost.newTabSpec("market")
-                .setIndicator(getString(R.string.tab_market)).setContent(R.id.tab_market));
-        tabHost.addTab(tabHost.newTabSpec("goals")
-                .setIndicator(getString(R.string.tab_goals)).setContent(R.id.tab_goals));
-        tabHost.addTab(tabHost.newTabSpec("profile")
-                .setIndicator(getString(R.string.tab_profile)).setContent(R.id.tab_profile));
-        tabHost.setCurrentTab(0);
-    }
-
-    private GameState loadGame() {
-        String backup = prefs.getString(BACKUP_KEY, null);
-        if (backup != null) {
-            try {
-                return GameState.fromBackup(backup);
-            } catch (IllegalArgumentException exception) {
-                loadError = "Não foi possível ler o salvamento local; uma partida nova foi criada.";
-            }
-        }
-        if (prefs.contains("month")) {
-            return migrateLegacyGame();
-        }
-        return new GameState();
-    }
-
-    /** Mantém a partida da versão 1 ao atualizar para a versão 2. */
-    private GameState migrateLegacyGame() {
-        GameState state = new GameState();
-        state.month = Math.max(1, prefs.getInt("month", 1));
-        state.elapsedDays = Math.max(0, Math.min(GameState.WORK_DAYS_PER_MONTH,
-                prefs.getInt("workDays", 0)));
-        state.daysWorked = state.elapsedDays;
-        state.xp = Math.max(0, prefs.getInt("xp", 0));
-        state.cash = prefs.getFloat("cash", 1500);
-        state.lastEvent = prefs.getString("lastEvent", state.lastEvent);
-        String[] oldIds = {"cdb", "acoes", "fii"};
-        for (String id : oldIds) {
-            Asset asset = state.findAsset(id);
-            if (asset == null) {
-                continue;
-            }
-            asset.price = prefs.getFloat("price_" + id, (float) asset.basePrice);
-            asset.quantity = Math.max(0, prefs.getInt("quantity_" + id, 0));
-            asset.avgCost = prefs.getFloat("avgCost_" + id, 0);
-            String savedHistory = prefs.getString("history_" + id, "");
-            if (savedHistory != null && !savedHistory.isEmpty()) {
-                for (String part : savedHistory.split(",")) {
-                    try {
-                        asset.history.add(Float.parseFloat(part));
-                    } catch (NumberFormatException ignored) {
-                        // Ignora somente o valor corrompido.
-                    }
-                }
-            }
-        }
-        if (!state.history.isEmpty()) {
-            HistoryEntry entry = state.history.get(0);
-            entry.month = state.month;
-            entry.netWorth = state.netWorth();
-            entry.cash = state.cash;
-        }
-        return state;
-    }
-
     private void saveGame() {
-        prefs.edit().putString(BACKUP_KEY, game.toBackup()).apply();
+        repository.save(game);
     }
 
     private void bindViews() {
@@ -170,6 +106,28 @@ public class MainActivity extends Activity {
         workButton = findViewById(R.id.workButton);
         assetsContainer = findViewById(R.id.assetsContainer);
         chart = findViewById(R.id.chart);
+        assetSelector = findViewById(R.id.assetSelector);
+        selectedAssetText = findViewById(R.id.selectedAssetText);
+        String[] assetNames = new String[game.assets.size()];
+        for (int i = 0; i < game.assets.size(); i++) {
+            assetNames[i] = game.assets.get(i).name;
+        }
+        ArrayAdapter<String> assetAdapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, assetNames);
+        assetAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        assetSelector.setAdapter(assetAdapter);
+        assetSelector.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                selectedAssetIndex = position;
+                renderSelectedAsset();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+                // Mantém o ativo anterior.
+            }
+        });
 
         workButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -181,6 +139,30 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View view) {
                 showCloseMonthDialog();
+            }
+        });
+        findViewById(R.id.quickRoutineButton).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                tabs.show(1);
+            }
+        });
+        findViewById(R.id.quickMarketButton).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                tabs.show(2);
+            }
+        });
+        findViewById(R.id.quickGoalsButton).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                tabs.show(3);
+            }
+        });
+        findViewById(R.id.summaryButton).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                showMonthlySummary();
             }
         });
         findViewById(R.id.routineButton).setOnClickListener(new View.OnClickListener() {
@@ -228,7 +210,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.portfolioButton).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                showScrollableResult("Relatório da carteira", game.getPortfolioReport());
+                showScrollableResult(T("Relatório da carteira"), game.getPortfolioReport());
             }
         });
         findViewById(R.id.challengesButton).setOnClickListener(new View.OnClickListener() {
@@ -270,34 +252,51 @@ public class MainActivity extends Activity {
     }
 
     private void render() {
-        monthText.setText("Mês " + game.month + "  •  Dia "
+        monthText.setText(T("Mês ") + game.month + T("  •  Dia ")
                 + Math.min(game.elapsedDays + 1, GameState.WORK_DAYS_PER_MONTH) + "/20");
         cashText.setText(money(game.cash));
         netWorthText.setText(money(game.netWorth()));
-        salaryText.setText("Salário: " + money(game.getSalary()) + " / mês"
-                + (game.promotionLevel > 0 ? "  •  Cargo " + (game.promotionLevel + 1) : ""));
-        levelText.setText("Nível " + game.getLevel() + "  •  " + (game.xp % 20)
-                + "/20 XP  •  " + game.getDifficultyName() + "  •  Habilidade " + game.skillLevel);
-        routineText.setText(game.daysWorked + " dias trabalhados  •  " + game.vacationDays
-                + " de férias  •  " + game.homeOfficeDays + " em home office  •  "
-                + game.overtimeHours + "h extras\n"
-                + "Despesas mensuales estimadas: " + money(game.getMonthlyExpenses())
-                + "\nEquipamento: " + game.getEquipmentName()
-                + "\nToque em Ações da rotina para férias, extras, cursos e promoção.");
-        eventText.setText(game.lastEvent);
+        salaryText.setText(T("Salário: ") + money(game.getSalary()) + T(" / mês")
+                + (game.promotionLevel > 0 ? T("  •  Cargo ") + (game.promotionLevel + 1) : ""));
+        levelText.setText(T("Nível ") + game.getLevel() + "  •  " + (game.xp % 20)
+                + T("/20 XP  •  ") + game.getDifficultyName() + T("  •  Habilidade ") + game.skillLevel);
+        routineText.setText(game.daysWorked + T(" dias trabalhados  •  ") + game.vacationDays
+                + T(" de férias  •  ") + game.homeOfficeDays + T(" em home office  •  ")
+                + game.overtimeHours + T("h extras\n")
+                + T("Férias não pagas: ") + game.getUnpaidVacationDays() + "\n"
+                + T("Cargo: ") + game.getCareerPositionName() + T("  •  Desempenho: ") + game.performance + "%\n"
+                + T("Despesas mensais estimadas: ") + money(game.getMonthlyExpenses())
+                + T("\nEquipamento: ") + game.getEquipmentName()
+                + T("\nToque em Ações da rotina para férias, extras, cursos e promoção."));
+        eventText.setText(T(game.lastEvent));
         lifeText.setText(game.getLifeSummary());
-        profileLifeText.setText(game.getLifeSummary() + "\n" + game.getEnergyAdvice()
-                + "\nPróximo dia de trabalho: " + game.getWorkXp() + " XP");
+        profileLifeText.setText(game.getCharacterReport() + "\n" + game.getEnergyAdvice()
+                + T("\nPróximo dia de trabalho: ") + game.getWorkXp() + T(" XP"));
 
         workButton.setEnabled(game.elapsedDays < GameState.WORK_DAYS_PER_MONTH);
         workButton.setText(game.elapsedDays >= GameState.WORK_DAYS_PER_MONTH
-                ? "Mês completo" : "Trabalhar hoje");
-        chart.setValues(game.getAssetHistory("acoes"));
+                ? T("Mês completo") : T("Trabalhar hoje"));
+        if (assetSelector.getCount() > 0 && assetSelector.getSelectedItemPosition() != selectedAssetIndex) {
+            assetSelector.setSelection(selectedAssetIndex);
+        }
+        renderSelectedAsset();
 
         assetsContainer.removeAllViews();
         for (Asset asset : game.assets) {
             addAssetRow(asset);
         }
+    }
+
+    private void renderSelectedAsset() {
+        if (game.assets.isEmpty()) {
+            chart.setValues(new java.util.ArrayList<Float>());
+            selectedAssetText.setText("");
+            return;
+        }
+        selectedAssetIndex = Math.max(0, Math.min(selectedAssetIndex, game.assets.size() - 1));
+        Asset selected = game.assets.get(selectedAssetIndex);
+        chart.setValues(game.getAssetHistory(selected.id));
+        selectedAssetText.setText(game.getAssetReport(selected));
     }
 
     private void addAssetRow(final Asset asset) {
@@ -309,13 +308,13 @@ public class MainActivity extends Activity {
 
         name.setText(asset.name);
         String income = asset.incomeRate > 0
-                ? "\nRendimento mensal estimado: " + money(asset.quantity * asset.price * asset.incomeRate)
+                ? T("\nRendimento mensal estimado: ") + money(asset.quantity * asset.price * asset.incomeRate)
                 : "";
         info.setText(asset.description + "\n"
-                + money(asset.price) + " por unidade  •  " + asset.quantity + " un. na carteira"
+                + money(asset.price) + T(" por unidade  •  ") + asset.quantity + T(" un. na carteira")
                 + income + "\n"
-                + (asset.quantity > 0 ? "Preço médio: " + money(asset.avgCost)
-                : "Você ainda não possui este ativo"));
+                + (asset.quantity > 0 ? T("Preço médio: ") + money(asset.avgCost)
+                : T("Você ainda não possui este ativo")));
         buy.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -357,6 +356,7 @@ public class MainActivity extends Activity {
         }
         Locale.setDefault(configuration.locale);
         getResources().updateConfiguration(configuration, getResources().getDisplayMetrics());
+        setTheme(R.style.AppTheme);
     }
 
     private void playFeedback() {
@@ -388,26 +388,46 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private void showMonthlySummary() {
+        double salary = game.getMonthSalary();
+        double expenses = game.getMonthlyExpenses();
+        double income = game.getMonthlyIncome();
+        double projectedBalance = Math.max(0, game.cash) + salary + income - expenses;
+        String message = T("Mês ") + game.month + "\n"
+                + T("Salário e horas extras: ") + money(salary) + "\n"
+                + T("Despesas: ") + money(expenses) + "\n"
+                + T("Rendimentos dos ativos: ") + money(income) + "\n"
+                + T("Saldo após contas: ") + money(projectedBalance) + "\n"
+                + T("Despesa adiada: ") + money(game.deferredExpenses);
+        showScrollableResult(getString(R.string.monthly_summary), message);
+    }
+
     private void showCloseMonthDialog() {
+        if (!game.canCloseMonth()) {
+            showResult(T("Mês em andamento"), T("Complete os 20 dias antes de fechar as contas."));
+            return;
+        }
         new AlertDialog.Builder(this)
-                .setTitle("Fechar o mês " + game.month + "?")
-                .setMessage("Dias pagos: " + game.getPaidDays() + "/20\n"
-                        + "Salário e horas extras: " + money(game.getMonthSalary()) + "\n"
-                        + "Aluguel, contas, saúde, seguro e impostos: "
+                .setTitle(T("Fechar o mês ") + game.month + "?")
+                .setMessage(T("Dias pagos: ") + game.getPaidDays() + "/20\n"
+                        + T("Férias não pagas: ") + game.getUnpaidVacationDays() + "\n"
+                        + T("Salário e horas extras: ") + money(game.getMonthSalary()) + "\n"
+                        + T("Aluguel, contas, saúde, seguro e impostos: ")
                         + money(game.getMonthlyExpenses()) + "\n"
-                        + "Rendimentos dos ativos: " + money(game.getMonthlyIncome()) + "\n\n"
-                        + "O histórico e as metas serão atualizados.")
-                .setNegativeButton("Continuar jogando", null)
-                .setPositiveButton("Fechar mês", (dialog, which) -> {
+                        + T("Rendimentos dos ativos: ") + money(game.getMonthlyIncome()) + "\n\n"
+                        + T("O histórico e as metas serão atualizados."))
+                .setNegativeButton(T("Continuar jogando"), null)
+                .setPositiveButton(T("Fechar mês"), (dialog, which) -> {
                     String summary = game.closeMonth();
                     saveGame();
                     render();
                     notifyMonthClosed();
-                    showResult("Novo mês começou!", summary);
+                    showResult(T("Novo mês começou!"), summary);
                     String unlocks = game.consumeNewUnlocks();
                     if (unlocks != null && !unlocks.trim().isEmpty()) {
                         toast(unlocks.trim());
                     }
+                    showPendingCltEventIfNeeded();
                 })
                 .show();
     }
@@ -422,22 +442,60 @@ public class MainActivity extends Activity {
         int padding = (int) (16 * getResources().getDisplayMetrics().density);
         quantityInput.setPadding(padding, padding, padding, padding);
 
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(padding, 0, padding, 0);
+        content.addView(quantityInput);
+        LinearLayout presets = new LinearLayout(this);
+        presets.setOrientation(LinearLayout.HORIZONTAL);
+        final String[] values = {"1", "5", "10", null};
+        final String[] labels = {"1", "5", "10", getString(R.string.maximum)};
+        for (int i = 0; i < values.length; i++) {
+            final int index = i;
+            Button preset = new Button(this);
+            preset.setText(labels[i]);
+            preset.setTextSize(12);
+            preset.setAllCaps(false);
+            preset.setMinWidth(0);
+            preset.setPadding(4, 4, 4, 4);
+            preset.setBackgroundResource(R.drawable.bg_secondary);
+            preset.setTextColor(getResources().getColor(R.color.text));
+            preset.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    if (values[index] != null) {
+                        quantityInput.setText(values[index]);
+                    } else if (buying) {
+                        double affordable = game.cash / Math.max(0.01, asset.price * 1.01);
+                        int maximum = (int) Math.min(Integer.MAX_VALUE, Math.max(1, affordable));
+                        quantityInput.setText(String.valueOf(maximum));
+                    } else {
+                        quantityInput.setText(String.valueOf(Math.max(0, asset.quantity)));
+                    }
+                    quantityInput.setSelection(quantityInput.getText().length());
+                }
+            });
+            presets.addView(preset, new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        }
+        content.addView(presets);
+
         String action = buying ? getString(R.string.buy) : getString(R.string.sell);
         new AlertDialog.Builder(this)
                 .setTitle(action + " " + asset.name)
-                .setMessage("Preço unitário: " + money(asset.price) + "\n"
-                        + (buying ? "Saldo disponível: " + money(game.cash)
-                        : "Você possui: " + asset.quantity + " unidade(s)") + "\n"
-                        + (buying ? "Taxa de compra: 1%"
-                        : "Taxa de venda: 1%  •  Imposto sobre ganho: 15%"))
-                .setView(quantityInput)
-                .setNegativeButton("Cancelar", null)
+                .setMessage(T("Preço unitário: ") + money(asset.price) + "\n"
+                        + (buying ? T("Saldo disponível: ") + money(game.cash)
+                        : T("Você possui: ") + asset.quantity + T(" unidade(s)")) + "\n"
+                        + (buying ? T("Taxa de compra: 1%")
+                        : T("Taxa de venda: 1%  •  Imposto sobre ganho: 15%")))
+                .setView(content)
+                .setNegativeButton(T("Cancelar"), null)
                 .setPositiveButton(action, (dialog, which) -> {
                     final int quantity;
                     try {
                         quantity = Integer.parseInt(quantityInput.getText().toString().trim());
                     } catch (NumberFormatException exception) {
-                        toast("Digite uma quantidade válida.");
+                        toast(T("Digite uma quantidade válida."));
                         return;
                     }
                     String result = buying ? game.buyAsset(asset.id, quantity)
@@ -450,11 +508,13 @@ public class MainActivity extends Activity {
     private void showTutorial(final int step) {
         final int[] titles = {
                 R.string.tutorial_title_1, R.string.tutorial_title_2,
-                R.string.tutorial_title_3, R.string.tutorial_title_4
+                R.string.tutorial_title_3, R.string.tutorial_title_4,
+                R.string.tutorial_title_5
         };
         final int[] messages = {
                 R.string.tutorial_message_1, R.string.tutorial_message_2,
-                R.string.tutorial_message_3, R.string.tutorial_message_4
+                R.string.tutorial_message_3, R.string.tutorial_message_4,
+                R.string.tutorial_message_5
         };
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setTitle(getString(titles[step]))
@@ -488,13 +548,13 @@ public class MainActivity extends Activity {
     }
 
     private void showEquipmentDialog() {
-        String next = game.equipmentLevel >= 3 ? "Nível máximo alcançado"
-                : "Próxima melhoria: " + money(game.getEquipmentCost());
+        String next = game.equipmentLevel >= 3 ? T("Nível máximo alcançado")
+                : T("Próxima melhoria: ") + money(game.getEquipmentCost());
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.equipment))
-                .setMessage("Equipamento atual: " + game.getEquipmentName() + "\n" + next
-                        + "\nCada nível aumenta o salário em R$ 50 e o XP ganho no trabalho.")
-                .setNegativeButton("Fechar", null)
+                .setMessage(T("Equipamento atual: ") + game.getEquipmentName() + "\n" + next
+                        + T("\nCada nível aumenta o salário em R$ 50 e o XP ganho no trabalho."))
+                .setNegativeButton(T("Fechar"), null)
                 .setPositiveButton(getString(R.string.buy), (dialog, which) ->
                         afterAction(game.buyEquipment()))
                 .show();
@@ -512,10 +572,10 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.edit_name))
                 .setView(input)
-                .setNegativeButton("Cancelar", null)
+                .setNegativeButton(T("Cancelar"), null)
                 .setPositiveButton(getString(R.string.finish), (dialog, which) -> {
                     game.setPlayerName(input.getText().toString());
-                    afterAction("Nome alterado para " + game.playerName + ".");
+                    afterAction(T("Nome alterado para ") + game.playerName + ".");
                 })
                 .show();
     }
@@ -523,44 +583,44 @@ public class MainActivity extends Activity {
     private void showMissionsDialog() {
         final String[] ids = game.getMissionIds();
         final CharSequence[] options = new CharSequence[ids.length + 1];
-        options[0] = "Ver progresso das missões";
+        options[0] = T("Ver progresso das missões");
         for (int i = 0; i < ids.length; i++) {
             options[i + 1] = game.getMissionTitle(ids[i]);
         }
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.missions))
-                .setMessage("As missões diárias são renovadas a cada dia e as semanais a cada sete dias.")
+                .setMessage(T("As missões diárias são renovadas a cada dia e as semanais a cada sete dias."))
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
-                        showScrollableResult("Progresso das missões", game.getMissionsText());
+                        showScrollableResult(T("Progresso das missões"), game.getMissionsText());
                     } else {
                         afterAction(game.claimMission(ids[which - 1]));
                     }
                 })
-                .setNegativeButton("Fechar", null)
+                .setNegativeButton(T("Fechar"), null)
                 .show();
     }
 
     private void showProjectsDialog() {
         final String[] ids = {"car", "travel", "home", "dream_trip"};
         final CharSequence[] options = {
-                "Ver progresso dos projetos", "Selecionar carro", "Selecionar viagem",
-                "Selecionar reforma da casa", "Selecionar viagem dos sonhos",
-                "Guardar R$ 500 no projeto ativo", "Guardar R$ 1000 no projeto ativo"
+                T("Ver progresso dos projetos"), T("Selecionar carro"), T("Selecionar viagem"),
+                T("Selecionar reforma da casa"), T("Selecionar viagem dos sonhos"),
+                T("Guardar R$ 500 no projeto ativo"), T("Guardar R$ 1000 no projeto ativo")
         };
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.projects))
-                .setMessage("Projeto ativo: " + game.getProjectName(game.activeProject))
+                .setMessage(T("Projeto ativo: ") + game.getProjectName(game.activeProject))
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
-                        showScrollableResult("Progresso dos projetos", game.getProjectsText());
+                        showScrollableResult(T("Progresso dos projetos"), game.getProjectsText());
                     } else if (which <= 4) {
                         afterAction(game.selectProject(ids[which - 1]));
                     } else {
                         afterAction(game.saveForProject(which == 5 ? 500 : 1000));
                     }
                 })
-                .setNegativeButton("Fechar", null)
+                .setNegativeButton(T("Fechar"), null)
                 .show();
     }
 
@@ -568,9 +628,9 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.challenges))
                 .setView(createScrollableText(game.getChallengesText()))
-                .setPositiveButton("Reiniciar desafios", (dialog, which) ->
+                .setPositiveButton(T("Reiniciar desafios"), (dialog, which) ->
                         afterAction(game.restartChallenges()))
-                .setNegativeButton("Fechar", null)
+                .setNegativeButton(T("Fechar"), null)
                 .show();
     }
 
@@ -589,7 +649,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setView(createScrollableText(message))
-                .setPositiveButton("Fechar", null)
+                .setPositiveButton(T("Fechar"), null)
                 .show();
     }
 
@@ -599,20 +659,55 @@ public class MainActivity extends Activity {
         }
         eventDialogShowing = true;
         final String[] options = game.getPendingCltEventOptions();
-        new AlertDialog.Builder(this)
+        final AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(game.getPendingCltEventTitle())
-                .setMessage(game.getPendingCltEventDescription())
-                .setItems(options, (dialog, which) -> {
-                    eventDialogShowing = false;
-                    afterAction(game.resolveCltEvent(which));
-                })
                 .setCancelable(false)
-                .show();
+                .create();
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int padding = (int) (16 * getResources().getDisplayMetrics().density);
+        content.setPadding(padding, padding, padding, padding);
+        TextView message = new TextView(this);
+        message.setText(game.getPendingCltEventDescription());
+        message.setTextColor(getResources().getColor(R.color.text));
+        message.setTextSize(16);
+        content.addView(message);
+
+        for (int i = 0; i < options.length; i++) {
+            final int option = i;
+            Button optionButton = new Button(this);
+            optionButton.setText(options[i]);
+            optionButton.setTextSize(14);
+            optionButton.setAllCaps(false);
+            optionButton.setMinHeight(48);
+            optionButton.setPadding(padding, padding, padding, padding);
+            optionButton.setBackgroundResource(R.drawable.bg_secondary);
+            optionButton.setTextColor(getResources().getColor(R.color.text));
+            optionButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    dialog.dismiss();
+                    eventDialogShowing = false;
+                    afterAction(game.resolveCltEvent(option));
+                }
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.topMargin = padding / 2;
+            content.addView(optionButton, params);
+        }
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(content);
+        dialog.setView(scroll);
+        dialog.show();
     }
 
     private void showGoalsDialog() {
         TextView goals = new TextView(this);
-        goals.setText(game.getGoalsText() + "\nConquistas\n" + game.getAchievementsText());
+        goals.setText(game.getGoalsText() + T("\nConquistas\n") + game.getAchievementsText());
         goals.setTextSize(16);
         int padding = (int) (16 * getResources().getDisplayMetrics().density);
         goals.setPadding(padding, padding, padding, padding);
@@ -621,27 +716,31 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.goals))
                 .setView(scroll)
-                .setPositiveButton("Fechar", null)
+                .setPositiveButton(T("Fechar"), null)
                 .show();
     }
 
     private void showRoutineDialog() {
         final CharSequence[] actions = {
-                "Tirar férias (1 dia)", "Registrar 2h extras", "Pedir promoção",
-                "Trabalhar em home office", "Fazer um curso",
-                "Descansar e lazer (R$ 100)", "Ver agenda semanal"
+                T("Tirar férias (1 dia)"), T("Registrar 2h extras"), T("Pedir promoção"),
+                T("Trabalhar em home office"), T("Fazer um curso"),
+                T("Descansar e lazer (R$ 100)"), T("Passar tempo com a família (R$ 50)"),
+                T("Ver agenda semanal")
         };
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.routine_clt))
-                .setMessage("Trabalhados: " + game.daysWorked + "  •  Férias: " + game.vacationDays
-                        + "  •  Home office: " + game.homeOfficeDays
-                        + "  •  Extras: " + game.overtimeHours + "h\n"
-                        + "Salário atual: " + money(game.getSalary()) + "\n"
-                        + "Habilidade: " + game.skillLevel + "  •  Curso: "
+                .setMessage(T("Trabalhados: ") + game.daysWorked + T("  •  Férias: ") + game.vacationDays
+                        + T("  •  Home office: ") + game.homeOfficeDays
+                        + T("  •  Extras: ") + game.overtimeHours + T("h\n")
+                        + T("Salário atual: ") + money(game.getSalary()) + "\n"
+                        + T("Habilidade: ") + game.skillLevel + T("  •  Curso: ")
                         + money(game.getCourseCost()) + "\n"
-                        + "Energia: " + game.energy + "%  •  Humor: " + game.mood + "%\n"
-                        + "Próximo dia de trabalho: " + game.getWorkXp() + " XP\n"
-                        + "Despesas: " + money(game.getMonthlyExpenses()))
+                        + T("Energia: ") + game.energy + T("%  •  Humor: ") + game.mood + "%\n"
+                        + T("Saúde: ") + game.health + T("%  •  Família: ") + game.familyScore
+                        + T("%  •  Relacionamentos: ") + game.relationshipScore + "%\n"
+                        + game.getCareerReport() + "\n"
+                        + T("Próximo dia de trabalho: ") + game.getWorkXp() + T(" XP\n")
+                        + T("Despesas: ") + money(game.getMonthlyExpenses()))
                 .setItems(actions, (dialog, which) -> {
                     String result;
                     if (which == 0) {
@@ -656,25 +755,27 @@ public class MainActivity extends Activity {
                         result = game.takeCourse();
                     } else if (which == 5) {
                         result = game.takeLeisure();
+                    } else if (which == 6) {
+                        result = game.spendTimeWithFamily();
                     } else {
                         showAgenda();
                         return;
                     }
                     afterAction(result);
                 })
-                .setNegativeButton("Fechar", null)
+                .setNegativeButton(T("Fechar"), null)
                 .show();
     }
 
     private void showAgenda() {
-        showResult("Agenda semanal", game.getAgenda());
+        showResult(T("Agenda semanal"), game.getAgenda());
     }
 
     private void showHistoryMenu() {
-        final CharSequence[] options = {"Ver histórico", "Exportar backup", "Importar backup"};
+        final CharSequence[] options = {T("Ver histórico"), T("Exportar backup"), T("Importar backup")};
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.history_backup))
-                .setMessage("Sua partida é salva automaticamente. Exporte um arquivo para guardar uma cópia.")
+                .setMessage(T("Sua partida é salva automaticamente. Exporte um arquivo para guardar uma cópia."))
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
                         showHistoryChart();
@@ -684,7 +785,7 @@ public class MainActivity extends Activity {
                         importBackup();
                     }
                 })
-                .setNegativeButton("Fechar", null)
+                .setNegativeButton(T("Fechar"), null)
                 .show();
     }
 
@@ -701,7 +802,7 @@ public class MainActivity extends Activity {
         content.addView(historyText);
 
         MarketChartView historyChart = new MarketChartView(this);
-        historyChart.setContentDescription("Gráfico do histórico do patrimônio");
+        historyChart.setContentDescription(T("Gráfico do histórico do patrimônio"));
         historyChart.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, (int) (180 * getResources().getDisplayMetrics().density)));
         historyChart.setValues(game.getHistoryValues());
@@ -710,9 +811,9 @@ public class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);
         new AlertDialog.Builder(this)
-                .setTitle("Histórico do patrimônio")
+                .setTitle(T("Histórico do patrimônio"))
                 .setView(scroll)
-                .setPositiveButton("Fechar", null)
+                .setPositiveButton(T("Fechar"), null)
                 .show();
     }
 
@@ -747,14 +848,15 @@ public class MainActivity extends Activity {
         try {
             OutputStream output = getContentResolver().openOutputStream(uri);
             if (output == null) {
-                throw new IllegalStateException("Não foi possível abrir o arquivo.");
+                throw new IllegalStateException(T("Não foi possível abrir o arquivo."));
             }
             output.write(game.toBackup().getBytes("UTF-8"));
             output.close();
             game.markBackupCreated();
-            afterAction("Backup exportado com sucesso!");
+            afterAction(T("Backup exportado com sucesso!"));
         } catch (Exception exception) {
-            showResult("Erro no backup", "Não foi possível exportar: " + exception.getMessage());
+            showResult(T("Erro no backup"), T("Não foi possível exportar: ")
+                    + GameText.t(game.language, exception.getMessage()));
         }
     }
 
@@ -762,7 +864,7 @@ public class MainActivity extends Activity {
         try {
             InputStream input = getContentResolver().openInputStream(uri);
             if (input == null) {
-                throw new IllegalStateException("Não foi possível abrir o arquivo.");
+                throw new IllegalStateException(T("Não foi possível abrir o arquivo."));
             }
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             byte[] bytes = new byte[4096];
@@ -774,40 +876,41 @@ public class MainActivity extends Activity {
             String data = new String(buffer.toByteArray(), "UTF-8");
             game = GameState.fromBackup(data);
             saveGame();
-            toast("Backup importado com sucesso!");
+            toast(T("Backup importado com sucesso!"));
             applyConfiguration();
             recreate();
         } catch (Exception exception) {
-            showResult("Erro na importação", "Arquivo inválido: " + exception.getMessage());
+            showResult(T("Erro na importação"), T("Arquivo inválido: ")
+                    + GameText.t(game.language, exception.getMessage()));
         }
     }
 
     private void showSettingsDialog() {
         final CharSequence[] options = {
-                "Dificuldade: " + game.getDifficultyName(),
-                "Perfil de investidor: " + game.getInvestorProfileName(),
-                "Notificações: " + (game.notificationsEnabled ? "ativadas" : "desativadas"),
-                "Texto maior: " + (game.largeText ? "ativado" : "desativado"),
-                "Tema: " + (game.darkMode ? "escuro" : "claro"),
-                "Som: " + (game.soundEnabled ? "ativado" : "desativado"),
-                "Vibração: " + (game.vibrationEnabled ? "ativada" : "desativada"),
-                "Idioma: " + game.getLanguageName()
+                T("Dificuldade: ") + game.getDifficultyName(),
+                T("Perfil de investidor: ") + game.getInvestorProfileName(),
+                T("Notificações: ") + (game.notificationsEnabled ? T("ativadas") : T("desativadas")),
+                T("Texto maior: ") + (game.largeText ? T("ativado") : T("desativado")),
+                T("Tema: ") + (game.darkMode ? T("escuro") : T("claro")),
+                T("Som: ") + (game.soundEnabled ? T("ativado") : T("desativado")),
+                T("Vibração: ") + (game.vibrationEnabled ? T("ativada") : T("desativada")),
+                T("Idioma: ") + game.getLanguageName()
         };
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.settings))
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
                         game.cycleDifficulty();
-                        afterAction("Dificuldade alterada para " + game.getDifficultyName() + ".");
+                        afterAction(T("Dificuldade alterada para ") + game.getDifficultyName() + ".");
                     } else if (which == 1) {
                         game.cycleInvestorProfile();
-                        afterAction("Perfil alterado para " + game.getInvestorProfileName() + ".");
+                        afterAction(T("Perfil alterado para ") + game.getInvestorProfileName() + ".");
                     } else if (which == 2) {
                         game.notificationsEnabled = !game.notificationsEnabled;
                         if (game.notificationsEnabled) {
                             requestNotificationPermission();
                         }
-                        afterAction("Notificações " + (game.notificationsEnabled ? "ativadas" : "desativadas") + ".");
+                        afterAction(T("Notificações ") + (game.notificationsEnabled ? T("ativadas") : T("desativadas")) + ".");
                     } else if (which == 3) {
                         game.largeText = !game.largeText;
                         saveGame();
@@ -818,17 +921,17 @@ public class MainActivity extends Activity {
                         recreate();
                     } else if (which == 5) {
                         game.soundEnabled = !game.soundEnabled;
-                        afterAction("Som " + (game.soundEnabled ? "ativado" : "desativado") + ".");
+                        afterAction(T("Som ") + (game.soundEnabled ? T("ativado") : T("desativado")) + ".");
                     } else if (which == 6) {
                         game.vibrationEnabled = !game.vibrationEnabled;
-                        afterAction("Vibração " + (game.vibrationEnabled ? "ativada" : "desativada") + ".");
+                        afterAction(T("Vibração ") + (game.vibrationEnabled ? T("ativada") : T("desativada")) + ".");
                     } else {
                         game.cycleLanguage();
                         saveGame();
                         recreate();
                     }
                 })
-                .setNegativeButton("Fechar", null)
+                .setNegativeButton(T("Fechar"), null)
                 .show();
     }
 
@@ -856,15 +959,15 @@ public class MainActivity extends Activity {
             return;
         }
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel channel = new NotificationChannel(channelId, "Meses do jogo",
+            NotificationChannel channel = new NotificationChannel(channelId, T("Meses do jogo"),
                     NotificationManager.IMPORTANCE_DEFAULT);
             manager.createNotificationChannel(channel);
         }
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, channelId) : new Notification.Builder(this);
-        builder.setContentTitle("Rico CLT")
-                .setContentText("Mês " + Math.max(1, game.month - 1) + " fechado. Toque para revisar.")
-                .setStyle(new Notification.BigTextStyle().bigText(game.lastEvent))
+        builder.setContentTitle(T("Rico CLT"))
+                .setContentText(T("Mês ") + Math.max(1, game.month - 1) + T(" fechado. Toque para revisar."))
+                .setStyle(new Notification.BigTextStyle().bigText(T(game.lastEvent)))
                 .setSmallIcon(R.drawable.ic_notification)
                 .setAutoCancel(true);
         manager.notify(1001, builder.build());
@@ -872,10 +975,10 @@ public class MainActivity extends Activity {
 
     private void showResetDialog() {
         new AlertDialog.Builder(this)
-                .setTitle("Recomeçar do zero?")
-                .setMessage("Seu salário, patrimônio, metas e histórico serão apagados.")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Recomeçar", (dialog, which) -> {
+                .setTitle(T("Recomeçar do zero?"))
+                .setMessage(T("Seu salário, patrimônio, metas e histórico serão apagados."))
+                .setNegativeButton(T("Cancelar"), null)
+                .setPositiveButton(T("Recomeçar"), (dialog, which) -> {
                     game = new GameState();
                     saveGame();
                     applyConfiguration();
@@ -888,7 +991,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(message)
-                .setPositiveButton("OK", null)
+                .setPositiveButton(T("OK"), null)
                 .show();
     }
 
@@ -909,10 +1012,14 @@ public class MainActivity extends Activity {
     }
 
     private String money(double value) {
-        return String.format(Locale.getDefault(), "R$ %.2f", value);
+        return String.format(Locale.getDefault(), T("R$ %.2f"), value);
     }
 
     private void toast(String message) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
+    private String T(String value) {
+        return GameText.t(game.language, value);
+    }
+
 }

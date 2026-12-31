@@ -24,6 +24,22 @@
             android:text="@string/market_subtitle"
             android:textColor="@color/muted"
             android:textSize="13sp" />
+        <Spinner
+            android:id="@+id/assetSelector"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:contentDescription="@string/select_asset" />
+        <TextView
+            android:id="@+id/selectedAssetText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_card"
+            android:lineSpacingExtra="3dp"
+            android:padding="12dp"
+            android:textColor="@color/muted"
+            android:textSize="14sp" />
         <br.com.rico.clt.MarketChartView
             android:id="@+id/chart"
             android:layout_width="match_parent"

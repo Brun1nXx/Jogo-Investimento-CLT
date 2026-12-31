@@ -30,14 +30,16 @@
     <string name="skip">Omitir</string>
     <string name="back">Atrás</string>
     <string name="finish">Finalizar</string>
-    <string name="tutorial_title_1">¡Bienvenido!</string>
-    <string name="tutorial_message_1">Bienvenido a Rico CLT! En este simulador trabajas, pagas gastos e inviertes para aumentar tu patrimonio.\n\nToca Siguiente para comenzar.</string>
-    <string name="tutorial_title_2">Tu rutina CLT</string>
-    <string name="tutorial_message_2">Toca Trabajar hoy para avanzar días y ganar XP. En Rutina puedes registrar vacaciones, teletrabajo, horas extras y promociones. Al cerrar el mes se calculan salario, gastos e ingresos.</string>
+    <string name="tutorial_title_1">¡Bienvenido al Rico CLT 5.1!</string>
+    <string name="tutorial_message_1">Usa las pestañas Inicio, Rutina, Mercado, Metas y Perfil. Trabajas, pagas gastos, inviertes y desarrollas a tu personaje.\n\nToca Siguiente para comenzar.</string>
+    <string name="tutorial_title_2">Rutina, carrera y bienestar</string>
+    <string name="tutorial_message_2">Trabaja para ganar XP y avanzar en tu carrera. La energía, el humor, la salud, la familia y las relaciones cambian con tus decisiones. Las vacaciones pagas son limitadas; las horas extras consumen un día.</string>
     <string name="tutorial_title_3">Tu mercado</string>
-    <string name="tutorial_message_3">Compra y vende CDB, acciones, FII, Tesoro, Oro y Cripto ficticia. Las cotizaciones cambian cada día y los eventos de mercado pueden moverlos.</string>
-    <string name="tutorial_title_4">Metas y respaldo</string>
-    <string name="tutorial_message_4">Sigue metas, misiones, proyectos y desafíos. Usa Historial y respaldo para exportar o importar tu partida. ¡Buen juego!</string>
+    <string name="tutorial_message_3">Selecciona un activo para ver su gráfico, retorno, ingresos y volatilidad. Compra y vende CDB, acciones, FII, Tesoro, Oro y Cripto ficticia.</string>
+    <string name="tutorial_title_4">Metas sin recompensas duplicadas</string>
+    <string name="tutorial_message_4">Las misiones cuentan el progreso del periodo actual. Los desafíos se pueden reiniciar, pero cada recompensa se paga una sola vez. Cierra el mes solo después de 20 días.</string>
+    <string name="tutorial_title_5">Personaje y respaldo</string>
+    <string name="tutorial_message_5">En Perfil puedes editar tu nombre, leer el diario, revisar tu carrera y hacer una copia de seguridad. Exporta una copia para no perder tu partida. ¡Buen juego!</string>
     <string name="tab_home">Inicio</string>
     <string name="tab_routine">Rutina</string>
     <string name="tab_market">Mercado</string>
@@ -47,4 +49,9 @@
     <string name="story">Diario de bordo</string>
     <string name="equipment">Tienda de equipos</string>
     <string name="edit_name">Editar nombre del personaje</string>
+    <string name="select_asset">Seleccionar activo</string>
+    <string name="family_time">Pasar tiempo con la familia (R$ 50)</string>
+    <string name="chart_waiting">Esperando cotizaciones...</string>
+    <string name="monthly_summary">Resumen del mes</string>
+    <string name="maximum">Máx.</string>
 </resources>

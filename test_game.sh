@@ -10,6 +10,6 @@ BUILD="$ROOT/build/tests"
 rm -rf "$BUILD"
 mkdir -p "$BUILD"
 mapfile -t SOURCES < <(find "$ROOT/app/src/main/java/br/com/rico/clt" "$ROOT/tests" -name '*.java' \
-  ! -name 'MainActivity.java' ! -name 'MarketChartView.java' -print | sort)
+  ! -path '*/ui/*' ! -name 'MainActivity.java' ! -name 'MarketChartView.java' -print | sort)
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -d "$BUILD" "${SOURCES[@]}"
 "$JAVA_HOME/bin/java" -cp "$BUILD" br.com.rico.clt.GameStateTest
